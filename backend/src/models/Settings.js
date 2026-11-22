@@ -3,12 +3,17 @@
  * @description
  * إعدادات النظام العامة (وثيقة واحدة — Singleton) — Phase 2.5.
  *
- * ⚠️ إضافة Phase 2.5 (سياسات التسعير في sales):
- * - minMarginPercent: الحد الأدنى للهامش (%).
- * - maxDiscountPercent: أقصى خصم مسموح (%).
- * - allowPriceOverrides: هل يُسمح بالتجاوز (بصلاحية).
- * - nearExpiryThresholdDays: عتبة "قاربة الانتهاء" (يوم).
- * - nearExpiryMaxDiscountPercent: خصم أعلى للدفعات القاربة.
+ * ✅ v10.15 (2026-11-22):
+ * - إصلاح: logoUrl كان مُعرَّفاً مرتين (الثاني يبطّل default '/logo.png').
+ * - تحسين: default name → 'شركة توب فارما التجارية لتوزيع الأدوية'
+ *   (كان 'شركة الأدوية' عاماً جداً).
+ * - subtitle + logoUrl مُفعَّلان للـ Dynamic Company (InvoicePrint + Dashboard).
+ *
+ * ✅ v10.14 (2026-11-18) — تكامل مع التعديلات التسعة:
+ * - #8: maxInvoiceValue + creditLimitEnforcement
+ * - #4: bonusAffectsUnitCost
+ * - #3: installmentReminderDays
+ * - #9: salesRepCollectIncentivePercent
  */
 
 import mongoose from 'mongoose';
@@ -28,14 +33,31 @@ const settingsSchema = new Schema(
 
     // ─── 1. بيانات الشركة ───
     company: {
-      name: { type: String, default: 'شركة الأدوية', trim: true },
-      nameEn: { type: String, default: '', trim: true },
+      name: {
+        type: String,
+        default: 'شركة توب فارما التجارية لتوزيع الأدوية',
+        trim: true,
+      },
+      nameEn: {
+        type: String,
+        default: 'TOP PHARMA MEDICAL COMPANY',
+        trim: true,
+      },
+      subtitle: {
+        type: String,
+        trim: true,
+        default: 'أدوية - مستلزمات طبية - كوزمتك',
+      },
+      logoUrl: {
+        type: String,
+        trim: true,
+        default: '/logo.png',
+      },
       phone: { type: String, default: '', trim: true },
       email: { type: String, default: '', trim: true, lowercase: true },
       address: { type: String, default: '', trim: true },
       taxNumber: { type: String, default: '', trim: true },
       registrationNumber: { type: String, default: '', trim: true },
-      logoUrl: { type: String, default: '', trim: true },
     },
 
     // ─── 2. العملة والتقويم ───
@@ -72,57 +94,29 @@ const settingsSchema = new Schema(
 
       allowNegativeStock: { type: Boolean, default: false },
 
-      // ✅ Phase 2.5: سياسات التسعير
-      /**
-       * الحد الأدنى للهامش (%) — التكلفة × (1 + minMarginPercent).
-       * أي بيع أقل من هذا = خسارة → ممنوع دائماً.
-       */
-      minMarginPercent: {
-        type: Number,
-        default: 10,
-        min: 0,
-        max: 100,
+      // ─── سياسات التسعير ───
+      minMarginPercent: { type: Number, default: 10, min: 0, max: 100 },
+      maxDiscountPercent: { type: Number, default: 15, min: 0, max: 100 },
+      allowPriceOverrides: { type: Boolean, default: true },
+      nearExpiryThresholdDays: { type: Number, default: 30, min: 1, max: 365 },
+      nearExpiryMaxDiscountPercent: { type: Number, default: 30, min: 0, max: 100 },
+
+      // ─── #8 — Credit Control ───
+      maxInvoiceValue: { type: Number, default: 500000, min: 0 },
+      creditLimitEnforcement: {
+        type: String,
+        enum: ['warn', 'block'],
+        default: 'warn',
       },
 
-      /**
-       * أقصى خصم مسموح (%) من سعر القائمة — للمندوب.
-       * البيع بين هذا و minMarginPercent = يحتاج تجاوز.
-       */
-      maxDiscountPercent: {
-        type: Number,
-        default: 15,
-        min: 0,
-        max: 100,
-      },
+      // ─── #4 — Bonus ───
+      bonusAffectsUnitCost: { type: Boolean, default: false },
 
-      /**
-       * هل يُسمح بالتجاوز (بصلاحية `invoices.override_price_limit`)؟
-       */
-      allowPriceOverrides: {
-        type: Boolean,
-        default: true,
-      },
+      // ─── #3 — Installments ───
+      installmentReminderDays: { type: Number, default: 3, min: 0, max: 30 },
 
-      /**
-       * عتبة "قاربة الانتهاء" بالأيام.
-       */
-      nearExpiryThresholdDays: {
-        type: Number,
-        default: 30,
-        min: 1,
-        max: 365,
-      },
-
-      /**
-       * خصم أعلى للدفعات القاربة على الانتهاء (%).
-       * يُتجاوز maxDiscountPercent عندما تكون الدفعة قريبة الانتهاء.
-       */
-      nearExpiryMaxDiscountPercent: {
-        type: Number,
-        default: 30,
-        min: 0,
-        max: 100,
-      },
+      // ─── #9 — Sales Reps ───
+      salesRepCollectIncentivePercent: { type: Number, default: 3, min: 0, max: 100 },
     },
 
     // ─── 4. المخزون ───
@@ -175,7 +169,6 @@ const settingsSchema = new Schema(
 
 /**
  * الحصول على الإعدادات (أو إنشاء الافتراضية).
- * @returns {Promise<import('mongoose').Document>}
  */
 settingsSchema.statics.getSettings = async function getSettings() {
   let settings = await this.findOne({ key: SETTINGS_KEY });

@@ -3,12 +3,16 @@
  * @description
  * جدول بنود الفاتورة القابل للتعديل.
  *
+ * ✅ v10.9 (2026-11-22):
+ * - إضافة شارة "سعر أقل من الحد" (#6) — تُظهر لكل صف عند isBelowRecommended: true.
+ * - tooltip يُظهر overrideReason (إن وُجد).
+ *
  * ✅ v10.8 (2026-11-15):
  * - الكمية: step="1" + min="1" + w-24 + parseInt.
  * - الوحدة: item.unit || item.item?.units?.base?.name || 'وحدة'.
  */
 
-import { Trash2, Package, AlertCircle } from 'lucide-react';
+import { Trash2, Package, AlertCircle, AlertTriangle } from 'lucide-react';
 
 import { formatCurrency, formatDate } from '../../utils/formatters.js';
 
@@ -57,6 +61,8 @@ function InvoiceItemsTable({
     (sum, item) => sum + (parseInt(item.quantity, 10) || 0),
     0
   );
+  // ✅ #6: عدد الصفوف بأسعار أقل من الحد
+  const belowRecommendedCount = items.filter((it) => it.isBelowRecommended === true).length;
 
   if (!items || items.length === 0) {
     return (
@@ -71,6 +77,16 @@ function InvoiceItemsTable({
 
   return (
     <div className="border border-neutral-200 rounded-lg overflow-hidden bg-white">
+      {/* ✅ #6: تنبيه علوي — عدد الصفوف بأسعار أقل من الحد */}
+      {belowRecommendedCount > 0 && (
+        <div className="bg-warning-50 border-b border-warning-200 px-3 py-2 flex items-center gap-2 text-xs text-warning-800">
+          <AlertTriangle size={14} className="flex-shrink-0" />
+          <span>
+            <strong>{belowRecommendedCount}</strong> صف بأسعار أقل من الحد الموصى به — راجع السعر قبل الحفظ.
+          </span>
+        </div>
+      )}
+
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
           <thead className="bg-neutral-50 border-b border-neutral-200">
@@ -93,15 +109,31 @@ function InvoiceItemsTable({
               const scientificName = item.item?.scientificName || '';
               const hasBatch = Boolean(item.batch);
               const isExpired = item.expiry && new Date(item.expiry) < new Date();
-              // ✅ v10.8: الوحدة
               const unit = item.unit || item.item?.units?.base?.name || 'وحدة';
+              // ✅ #6: هل السعر أقل من الحد؟
+              const isBelow = item.isBelowRecommended === true;
 
               return (
-                <tr key={`${index}-${item.item?._id || item.item}-${item.batch || 'auto'}`} className="hover:bg-neutral-50/50">
+                <tr
+                  key={`${index}-${item.item?._id || item.item}-${item.batch || 'auto'}`}
+                  className={`hover:bg-neutral-50/50 ${isBelow ? 'bg-warning-50/40' : ''}`}
+                >
                   <td className="px-3 py-2 text-center text-neutral-500 numeric">{index + 1}</td>
 
                   <td className="px-3 py-2">
-                    <p className="font-medium text-neutral-900">{itemName}</p>
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <p className="font-medium text-neutral-900">{itemName}</p>
+                      {/* ✅ #6: شارة "سعر أقل من الحد" */}
+                      {isBelow && (
+                        <span
+                          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold bg-warning-200 text-warning-900 border border-warning-300"
+                          title={item.overrideReason || 'السعر أقل من الحد الموصى به'}
+                        >
+                          <AlertTriangle size={10} />
+                          سعر أقل من الحد
+                        </span>
+                      )}
+                    </div>
                     {scientificName && <p className="text-xs text-neutral-500">{scientificName}</p>}
                   </td>
 
@@ -127,7 +159,7 @@ function InvoiceItemsTable({
                     )}
                   </td>
 
-                  {/* ✅ v10.8: الكمية — step="1" + min="1" + w-24 */}
+                  {/* ✅ v10.8: الكمية */}
                   <td className="px-3 py-2">
                     <input
                       type="number"
@@ -140,7 +172,7 @@ function InvoiceItemsTable({
                     />
                   </td>
 
-                  {/* ✅ v10.8: الوحدة */}
+                  {/* الوحدة (قراءة فقط) */}
                   <td className="px-3 py-2 text-center text-xs text-neutral-700 font-medium">
                     {unit}
                   </td>
@@ -153,7 +185,11 @@ function InvoiceItemsTable({
                       disabled={disabled}
                       min="0"
                       step="any"
-                      className="w-28 px-2 py-1.5 text-left rounded border border-neutral-300 text-sm numeric focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:bg-neutral-100"
+                      className={`w-28 px-2 py-1.5 text-left rounded border text-sm numeric focus:outline-none focus:ring-2 disabled:bg-neutral-100 ${
+                        isBelow
+                          ? 'border-warning-400 bg-warning-50 focus:ring-warning-200'
+                          : 'border-neutral-300 focus:ring-primary-200'
+                      }`}
                     />
                   </td>
 
@@ -184,6 +220,11 @@ function InvoiceItemsTable({
                 إجمالي البنود: <strong className="numeric">{items.length}</strong>
                 {' '}&middot;{' '}
                 إجمالي الكمية: <strong className="numeric">{totalQuantity}</strong>
+                {belowRecommendedCount > 0 && (
+                  <span className="mr-2 text-warning-700 font-medium">
+                    &middot; {belowRecommendedCount} سعر أقل من الحد
+                  </span>
+                )}
               </td>
               <td colSpan={5} className="px-3 py-3 text-left">
                 <span className="text-sm text-neutral-600 ml-2">المجموع الفرعي:</span>

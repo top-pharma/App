@@ -37,6 +37,8 @@ import itemRoutes from './routes/itemRoutes.js';
 import supplierRoutes from './routes/supplierRoutes.js';
 import customerRoutes from './routes/customerRoutes.js';
 import stockRoutes from './routes/stockRoutes.js';
+import stockAdjustmentRoutes from './routes/stockAdjustmentRoutes.js';  // ✅ #2
+import stocktakeRoutes from './routes/stocktakeRoutes.js';              // ✅ #2
 
 // ─── Routes — Phase 2 ───
 import invoiceRoutes from './routes/invoiceRoutes.js';
@@ -57,6 +59,8 @@ import salesReportRoutes from './routes/salesReportRoutes.js';
 import customerReportRoutes from './routes/customerReportRoutes.js';
 import supplierReportRoutes from './routes/supplierReportRoutes.js';
 import inventoryReportRoutes from './routes/inventoryReportRoutes.js';
+import priceListRoutes from './routes/priceListRoutes.js';           // ✅ #1
+import itemMovementRoutes from './routes/itemMovementRoutes.js';     // ✅ #5
 
 import dashboardRoutes from './routes/dashboardRoutes.js';
 import notificationRoutes from './routes/notificationRoutes.js';
@@ -66,6 +70,8 @@ import backupRoutes from './routes/backupRoutes.js';
 import settingsRoutes from './routes/settingsRoutes.js';
 import auditLogRoutes from './routes/auditLogRoutes.js';
 import salesRepTransactionRoutes from './routes/salesRepTransactionRoutes.js';
+import commissionRoutes from './routes/commissionRoutes.js';
+
 
 const app = express();
 
@@ -121,7 +127,8 @@ app.use('/api/items', itemRoutes);
 app.use('/api/suppliers', supplierRoutes);
 app.use('/api/customers', customerRoutes);
 app.use('/api/stocks', stockRoutes);
-
+app.use('/api/stock-adjustments', stockAdjustmentRoutes);  // ✅ #2
+app.use('/api/stocktakes', stocktakeRoutes);               // ✅ #2
 /* ═════════════════════════════════════════════════════════════
  * 5) Routes — Phase 2
  * ═════════════════════════════════════════════════════════════ */
@@ -139,6 +146,7 @@ app.use('/api/bank-accounts', bankAccountRoutes);
 app.use('/api/cash-transactions', cashTransactionRoutes);
 app.use('/api/accounting-entries', accountingEntryRoutes);
 app.use('/api/sales-rep-transactions', salesRepTransactionRoutes);
+app.use('/api', commissionRoutes);
 
 /* ═════════════════════════════════════════════════════════════
  * 7) Routes — Phase 4 (Reports)
@@ -148,6 +156,8 @@ app.use('/api/reports/sales', salesReportRoutes);
 app.use('/api/reports/customers', customerReportRoutes);
 app.use('/api/reports/suppliers', supplierReportRoutes);
 app.use('/api/reports/inventory', inventoryReportRoutes);
+app.use('/api/reports', priceListRoutes);          // ✅ #1 — /api/reports/price-list
+app.use('/api/reports', itemMovementRoutes);       // ✅ #5 — /api/reports/item-movement/:itemId
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/backup', backupRoutes);

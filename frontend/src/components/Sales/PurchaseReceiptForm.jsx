@@ -3,14 +3,13 @@
  * @description
  * نموذج إنشاء إيصال استلام مشتريات (مسودة draft).
  *
+ * ✅ v10.11 (2026-11-22):
+ * - تكبير حقلي "الكمية" و "البونص" (w-24 → w-32).
+ * - فرض أرقام صحيحة فقط (step=1 + inputMode + onKeyDown + Math.floor).
+ * - فصل حقول الأعداد الصحيحة عن العشرية في updateItemField.
+ *
  * ⚠️ إصلاح 2026-11-10:
- *  - F1: البحث يعمل عند الفوكس.
- *  - F2: onFocus يُظهر النتائج دائماً.
- *  - F3: إغلاق قائمة البحث عند النقر خارجها.
- *  - F4: توحيد payload مع Backend.
- *  - F5: حساب total فوراً عند إضافة الصنف.
- *  - F6: حفظ itemId مباشرة في handlePickItem (يمنع "المُعرّف مطلوب").
- *  - F7: تحسين مظهر جدول البنود (حقول أكبر + تنسيق احترافي).
+ *  - F1-F7 (البحث، payload، حساب total، إلخ).
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -84,7 +83,26 @@ function Select({ label, value, onChange, options, required, disabled, placehold
 }
 
 // ═══════════════════════════════════════════════
-// 2. المكون الرئيسي
+// 2. Helpers — ✅ جديد: منع الكسور
+// ═══════════════════════════════════════════════
+
+/** يمنع كتابة . , - e E + في حقول الأعداد الصحيحة */
+const blockDecimalKeys = (e) => {
+  if (['.', ',', '-', 'e', 'E', '+'].includes(e.key)) {
+    e.preventDefault();
+  }
+};
+
+/** يحوّل أي إدخال إلى عدد صحيح ≥ minVal (أو '' إن كان الحقل فارغاً) */
+const toSafeInt = (rawValue, minVal = 0) => {
+  if (rawValue === '' || rawValue === null || rawValue === undefined) return '';
+  const n = Math.floor(Number(rawValue));
+  if (Number.isNaN(n) || n < minVal) return null; // null = ارفض التغيير
+  return n;
+};
+
+// ═══════════════════════════════════════════════
+// 3. المكون الرئيسي
 // ═══════════════════════════════════════════════
 
 function PurchaseReceiptForm({ onSuccess, onCancel }) {
@@ -128,7 +146,7 @@ function PurchaseReceiptForm({ onSuccess, onCancel }) {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // ═══════════════════════════════════════════════
-  // 3. تحميل الخيارات
+  // 4. تحميل الخيارات
   // ═══════════════════════════════════════════════
   useEffect(() => {
     const loadOptions = async () => {
@@ -154,7 +172,7 @@ function PurchaseReceiptForm({ onSuccess, onCancel }) {
   }, []);
 
   // ═══════════════════════════════════════════════
-  // 4. البحث عن الأصناف
+  // 5. البحث عن الأصناف
   // ═══════════════════════════════════════════════
 
   useEffect(() => {
@@ -195,23 +213,22 @@ function PurchaseReceiptForm({ onSuccess, onCancel }) {
   }, [showItemResults]);
 
   // ═══════════════════════════════════════════════
-  // 5. إضافة صنف للجدول — ✅ F5+F6
+  // 6. إضافة صنف للجدول
   // ═══════════════════════════════════════════════
   const handlePickItem = (item) => {
     const baseCost = Number(item.units?.base?.cost) || 0;
     const basePrice = Number(item.units?.base?.price) || 0;
     const initialQty = 1;
 
-    // ✅ استخراج itemId مباشرة — من id أو _id
-// ✅ تحويل ObjectId إلى string — لأن Zod يرفض ObjectId
-const rawId = item.id || item._id || '';
-const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId) {
+    const rawId = item.id || item._id || '';
+    const itemId = typeof rawId === 'string' ? rawId : String(rawId);
+    if (!itemId) {
       toast.error('الصنف المحدد لا يحتوي على معرف صالح.');
       return;
     }
 
     const newRow = {
-      itemId,                                      // ✅ حفظ itemId مباشرة
+      itemId,
       item,
       itemName: item.tradeName || item.name || '—',
       batch: '',
@@ -222,7 +239,10 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
       unitCost: baseCost,
       unitPrice: basePrice,
       total: Math.round(initialQty * baseCost * 100) / 100,
+      bonusQuantity: 0,
+      bonusPolicy: '',
     };
+
     setItems((prev) => [...prev, newRow]);
     setShowItemResults(false);
     setItemSearch('');
@@ -230,19 +250,33 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
   };
 
   // ═══════════════════════════════════════════════
-  // 6. تعديل / حذف البنود
+  // 7. تعديل / حذف البنود — ✅ محدَّث
   // ═══════════════════════════════════════════════
   const updateItemField = (index, field, value) => {
     setItems((prev) => {
       const newItems = [...prev];
       const item = { ...newItems[index] };
 
-      if (['quantity', 'unitCost', 'unitPrice'].includes(field)) {
+      // ✅ الحقول الصحيحة فقط (quantity, bonusQuantity)
+      if (['quantity', 'bonusQuantity'].includes(field)) {
+        if (value === '') {
+          item[field] = 0;
+        } else {
+          const n = Math.floor(Number(value));
+          if (Number.isNaN(n) || n < 0) return prev; // ارفض
+          item[field] = n;
+        }
+      }
+      // ✅ الحقول العشرية المسموحة (unitCost, unitPrice)
+      else if (['unitCost', 'unitPrice'].includes(field)) {
         item[field] = value === '' ? 0 : parseFloat(value) || 0;
-      } else {
+      }
+      // حقول نصية
+      else {
         item[field] = value;
       }
 
+      // إعادة حساب total
       if (['quantity', 'unitCost', 'unitPrice'].includes(field)) {
         const qty = field === 'quantity' ? item[field] : (item.quantity || 0);
         const cost = field === 'unitCost' ? item[field] : (item.unitCost || 0);
@@ -259,7 +293,7 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
   };
 
   // ═══════════════════════════════════════════════
-  // 7. الحسابات
+  // 8. الحسابات
   // ═══════════════════════════════════════════════
   const subtotal = useMemo(
     () => items.reduce((sum, i) => sum + (parseFloat(i.total) || 0), 0),
@@ -276,25 +310,19 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
     () => Math.round((taxableAmount + taxAmount) * 100) / 100,
     [taxableAmount, taxAmount]
   );
-
+  const bonusTotal = useMemo(
+    () => items.reduce((s, it) => s + (parseFloat(it.bonusQuantity) || 0), 0),
+    [items]
+  );
   const paidAmount = paymentType === 'cash' ? total : parseFloat(initialAmount) || 0;
   const remainingAmount = Math.max(0, total - paidAmount);
 
   // ═══════════════════════════════════════════════
-  // 8. التحقق والحفظ
+  // 9. التحقق والحفظ
   // ═══════════════════════════════════════════════
   const validate = () => {
     const errors = [];
 
-      // 🔍 تشخيص — احذفه بعد التأكد
-  console.log('🔍 validate — items:', items);
-  console.log('🔍 validate — batches:', items.map(i => ({ 
-    name: i.itemName, 
-    batch: i.batch, 
-    batchType: typeof i.batch,
-    batchLen: i.batch?.length,
-    batchTrim: i.batch?.trim(),
-  })));
     if (!supplier) errors.push('المورّد مطلوب');
     if (!warehouse) errors.push('المخزن مطلوب');
     if (items.length === 0) errors.push('يجب إضافة بند واحد على الأقل');
@@ -312,12 +340,21 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
         errors.push(`تاريخ الصلاحية مطلوب للبند "${it.itemName}"`);
         break;
       }
-      if (it.quantity <= 0) {
-        errors.push(`الكمية يجب أن تكون أكبر من صفر للبند "${it.itemName}"`);
+      // ✅ تحقق إضافي: أعداد صحيحة
+      if (!Number.isInteger(it.quantity) || it.quantity <= 0) {
+        errors.push(`الكمية يجب أن تكون عدداً صحيحاً أكبر من صفر للبند "${it.itemName}"`);
+        break;
+      }
+      if (!Number.isInteger(it.bonusQuantity) || it.bonusQuantity < 0) {
+        errors.push(`البونص يجب أن يكون عدداً صحيحاً ≥ 0 للبند "${it.itemName}"`);
         break;
       }
       if (it.unitCost <= 0) {
         errors.push(`التكلفة يجب أن تكون أكبر من صفر للبند "${it.itemName}"`);
+        break;
+      }
+      if (it.bonusQuantity > 0 && !it.bonusPolicy.trim()) {
+        errors.push(`سياسة البونص مطلوبة عند إدخال بونص للبند "${it.itemName}"`);
         break;
       }
     }
@@ -358,16 +395,18 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
       supplierInvoiceNumber: supplierInvoiceNumber.trim() || undefined,
       receiptDate: new Date(receiptDate).toISOString(),
       items: items.map((i) => ({
-        itemId: i.itemId,                          // ✅ مباشرة — مضمون
+        itemId: i.itemId,
         batch: i.batch.trim().toUpperCase(),
         productionDate: i.productionDate || undefined,
         expiry: new Date(i.expiry).toISOString(),
-        quantity: i.quantity,
+        quantity: Math.floor(Number(i.quantity)) || 0,              // ✅ حماية أخيرة
         unit: i.unit || '',
         unitCost: i.unitCost,
         unitPrice: i.unitPrice || 0,
         total: Math.round(i.quantity * i.unitCost * 100) / 100,
         location: '',
+        bonusQuantity: Math.floor(Number(i.bonusQuantity)) || 0,    // ✅ حماية أخيرة
+        bonusPolicy: i.bonusPolicy || '',
       })),
       subtotal,
       discount: discountAmount,
@@ -383,8 +422,7 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
       notes: notes || undefined,
     };
 
-       try {
-      console.log('🔍 payload BEFORE send:', JSON.stringify(payload, null, 2));
+    try {
       const created = await purchaseReceiptsAPI.createPurchaseReceipt(payload);
       toast.success('تم إنشاء إيصال الاستلام (مسودة). أكّده لإدخال البضاعة للمخزون.');
       onSuccess?.(created);
@@ -400,7 +438,7 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
   };
 
   // ═══════════════════════════════════════════════
-  // 9. العرض
+  // 10. العرض
   // ═══════════════════════════════════════════════
   if (loadingOptions) {
     return (
@@ -492,7 +530,7 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
           )}
         </div>
 
-        {/* الجدول — ✅ F7: تحسين المظهر */}
+        {/* الجدول */}
         {items.length === 0 ? (
           <div className="border-2 border-dashed border-neutral-300 rounded-lg p-12 text-center bg-neutral-50">
             <Package size={48} className="mx-auto text-neutral-400 mb-3" />
@@ -510,7 +548,10 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
                     <th className="px-3 py-2.5 text-center font-bold text-neutral-700 w-32">رقم الدفعة *</th>
                     <th className="px-3 py-2.5 text-center font-bold text-neutral-700 w-36">تاريخ الإنتاج</th>
                     <th className="px-3 py-2.5 text-center font-bold text-neutral-700 w-36">تاريخ الصلاحية *</th>
-                    <th className="px-3 py-2.5 text-center font-bold text-neutral-700 w-24">الكمية *</th>
+                    {/* ✅ الكمية — w-24 → w-32 */}
+                    <th className="px-3 py-2.5 text-center font-bold text-neutral-700 w-32">الكمية *</th>
+                    {/* ✅ البونص — w-24 → w-32 */}
+                    <th className="px-3 py-2.5 text-center font-bold text-success-700 w-32 bg-success-50">بونص</th>
                     <th className="px-3 py-2.5 text-center font-bold text-neutral-700 w-24">الوحدة</th>
                     <th className="px-3 py-2.5 text-center font-bold text-neutral-700 w-28">التكلفة *</th>
                     <th className="px-3 py-2.5 text-center font-bold text-neutral-700 w-28">سعر البيع</th>
@@ -555,14 +596,31 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
                           className="w-full px-2.5 py-1.5 rounded-md border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-500"
                         />
                       </td>
+                      {/* ✅ الكمية — أعداد صحيحة فقط + حقل أكبر */}
                       <td className="px-3 py-2">
                         <input
                           type="number"
                           value={it.quantity}
                           onChange={(e) => updateItemField(idx, 'quantity', e.target.value)}
-                          min="0.01"
-                          step="any"
-                          className="w-full px-2.5 py-1.5 text-center rounded-md border border-neutral-300 text-sm numeric focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-500"
+                          onKeyDown={blockDecimalKeys}
+                          min="1"
+                          step="1"
+                          inputMode="numeric"
+                          className="w-full px-2.5 py-2 text-center rounded-md border border-neutral-300 text-sm numeric focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-500"
+                        />
+                      </td>
+                      {/* ✅ البونص — أعداد صحيحة فقط + حقل أكبر */}
+                      <td className="px-3 py-2 bg-success-50/30">
+                        <input
+                          type="number"
+                          value={it.bonusQuantity || ''}
+                          onChange={(e) => updateItemField(idx, 'bonusQuantity', e.target.value)}
+                          onKeyDown={blockDecimalKeys}
+                          min="0"
+                          step="1"
+                          inputMode="numeric"
+                          placeholder="0"
+                          className="w-full px-2.5 py-2 text-center rounded-md border border-success-300 bg-white text-sm numeric text-success-800 focus:outline-none focus:ring-2 focus:ring-success-300 focus:border-success-500"
                         />
                       </td>
                       <td className="px-3 py-2 text-center text-sm text-neutral-700">
@@ -609,6 +667,11 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
                   <tr>
                     <td colSpan={8} className="px-3 py-3 text-sm text-neutral-700 text-left font-medium">
                       إجمالي البنود: <strong className="numeric text-neutral-900">{items.length}</strong>
+                      {bonusTotal > 0 && (
+                        <span className="mr-3 text-success-700">
+                          | إجمالي البونص: <strong className="numeric">{bonusTotal}</strong> وحدة
+                        </span>
+                      )}
                     </td>
                     <td className="px-3 py-3 text-left">
                       <span className="text-xl font-bold numeric text-primary-800">
@@ -625,13 +688,42 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
 
         <div className="mt-3 flex items-start gap-2 bg-info-50 border border-info-200 rounded-md p-2 text-xs text-info-800">
           <AlertCircle size={14} className="flex-shrink-0 mt-0.5" />
-          <span>هذه الحقول إلزامية: <strong>رقم الدفعة</strong>، <strong>تاريخ الصلاحية</strong>، <strong>الكمية</strong>، <strong>التكلفة</strong>.</span>
+          <span>
+            هذه الحقول إلزامية: <strong>رقم الدفعة</strong>، <strong>تاريخ الصلاحية</strong>، <strong>الكمية</strong>، <strong>التكلفة</strong>. حقل <strong>البونص</strong> اختياري (أعداد صحيحة فقط).
+          </span>
         </div>
+
+        {/* سياسة البونص */}
+        {items.some((it) => Number(it.bonusQuantity) > 0) && (
+          <div className="mt-3 space-y-2 bg-success-50 border border-success-200 rounded-lg p-3">
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-success-900">📦 تفاصيل البونص</span>
+              <span className="text-xs text-success-700">
+                إجمالي البونص: <strong className="numeric">{bonusTotal}</strong> وحدة
+              </span>
+            </div>
+            {items.map((it, idx) => {
+              if (!Number(it.bonusQuantity)) return null;
+              return (
+                <div key={idx} className="flex items-center gap-2">
+                  <span className="text-xs text-neutral-700 min-w-[120px] truncate">{it.itemName}:</span>
+                  <input
+                    type="text"
+                    value={it.bonusPolicy || ''}
+                    onChange={(e) => updateItemField(idx, 'bonusPolicy', e.target.value)}
+                    placeholder="سياسة البونص (مثال: 20+2 مجاناً)"
+                    className="flex-1 px-2 py-1 rounded border border-success-300 bg-white text-xs"
+                    maxLength={100}
+                  />
+                </div>
+              );
+            })}
+          </div>
+        )}
       </Section>
 
       {/* ═══ 3. المالية والدفع ═══ */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* الملخص المالي */}
         <Section title="الملخص المالي" icon={Banknote}>
           <div className="space-y-3">
             <div className="flex justify-between text-sm">
@@ -683,7 +775,6 @@ const itemId = typeof rawId === 'string' ? rawId : String(rawId);    if (!itemId
           </div>
         </Section>
 
-        {/* الدفع */}
         <Section title="الدفع" icon={Banknote}>
           <div className="space-y-3">
             <Select

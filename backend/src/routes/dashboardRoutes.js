@@ -25,6 +25,11 @@ router.use(requirePermissions('reports.view'));
  * كامل بيانات الداشبورد (KPIs + رسوم + جداول).
  */
 router.get('/', validate(dashboardQuerySchema, 'query'), getDashboard);
+router.get(
+  '/',
+  requirePermissions('reports.view'),
+  getDashboard
+);
 
 /**
  * GET /api/dashboard/summary

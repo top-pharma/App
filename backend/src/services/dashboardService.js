@@ -1,27 +1,32 @@
 /**
  * @file dashboardService.js
  * @description
- * منطق الداشبورد التفاعلي — KPIs + رسوم + جداول مصغرة.
+ * منطق الداشبورد التفاعلي — 10 بطاقات KPI + رسوم + جداول.
  *
- * ✅ 🅲 (2026-11-08):
- * - حُذف import { Check, CHECK_STATUSES }.
- * - حُذفت computeChecksKPIs() + getMiniUpcomingChecks().
- * - حُذف checksKPIs + upcomingChecks من getDashboardData.
+ * ✅ v10.14 (2026-11-18) — #7 Dashboard الجديد:
+ * - 10 بطاقات: unpaid, overdue, dueSoon, lowStock, expiringSoon, expired,
+ *   pendingInstallments, installmentsDue, topSellers, bottomSellers
+ * - getDashboardData يُرجع كل البيانات في استدعاء واحد
+ * - كل بطاقة قابلة للنقر (تنتقل لصفحة مفلترة)
+ * - topSellers/bottomSellers مع sparkline (7 أيام)
+ * - فلترة زمنية: today/week/month/quarter/year/custom
+ * - scope-aware (sales_rep يرى فواتيره فقط، pharmacy يرى فواتيره)
  *
- * ⚠️ ملاحظات معمارية:
- * - لا يعتمد على AccountingEntry (لتقارير الميزان لاحقاً).
- * - يستخدم currentBalance في CashFund/BankAccount (الحقل الفعلي).
- * - يستخدم isReversed في CashTransaction (وليس isCancelled).
+ * ✅ v10.20 (2026-11-21) — Hotfix:
+ * - computePendingAdjustments كانت مُعرَّفة لكن لم تُستدعَ في Promise.all
+ *   → pendingAdjustments غير معرَّف في return → ReferenceError.
+ * - الحل: إضافتها إلى Promise.all و destructuring بنفس الترتيب.
  */
 
 import mongoose from 'mongoose';
 
 import { Invoice, INVOICE_STATUSES } from '../models/Invoice.js';
-// ⚠️ 🅲: حُذف import { Check, CHECK_STATUSES }
 import { Stock } from '../models/Stock.js';
+import { Item } from '../models/Item.js';
 import { CashFund } from '../models/CashFund.js';
 import { BankAccount } from '../models/BankAccount.js';
 import { CashTransaction, CASH_DIRECTIONS } from '../models/CashTransaction.js';
+import { Settings } from '../models/Settings.js';
 
 import { AppError } from '../middlewares/errorMiddleware.js';
 import { logger } from '../utils/logger.js';
@@ -30,18 +35,11 @@ import { logger } from '../utils/logger.js';
 // Helpers
 // ============================================================
 
-/**
- * تقريب آمن لخانتين عشريتين.
- */
 function round2(n) {
   if (!Number.isFinite(n)) return 0;
   return Math.round(n * 100) / 100;
 }
 
-/**
- * حساب نسبة التغيير بين قيمتين.
- * @returns {number|null} null إذا كانت القيمة السابقة 0.
- */
 function pctChange(prev, curr) {
   if (!prev || prev === 0) {
     return curr > 0 ? 100 : null;
@@ -49,15 +47,10 @@ function pctChange(prev, curr) {
   return round2(((curr - prev) / prev) * 100);
 }
 
-/**
- * تحديد الفترة الزمنية من period/from/to.
- */
 function resolvePeriod(period, fromStr, toStr) {
   const now = new Date();
-
   const endOfToday = new Date(now);
   endOfToday.setHours(23, 59, 59, 999);
-
   const startOfToday = new Date(now);
   startOfToday.setHours(0, 0, 0, 0);
 
@@ -101,9 +94,6 @@ function resolvePeriod(period, fromStr, toStr) {
   }
 }
 
-/**
- * الفترة السابقة المكافئة (نفس المدة).
- */
 function previousPeriod(from, to) {
   const duration = to.getTime() - from.getTime();
   const prevTo = new Date(from.getTime() - 1);
@@ -111,9 +101,6 @@ function previousPeriod(from, to) {
   return { from: prevFrom, to: prevTo };
 }
 
-/**
- * بناء شرط Scope حسب دور المستخدم.
- */
 function buildScope(req) {
   if (!req?.user) return {};
   if (req.user.role === 'sales_rep') {
@@ -128,9 +115,6 @@ function buildScope(req) {
   return {};
 }
 
-/**
- * الشرط الأساسي للفواتير المعتمدة (غير مسودة/ملغاة).
- */
 function invoiceBaseMatch(from, to, scope) {
   return {
     ...scope,
@@ -166,89 +150,264 @@ async function computeSalesKPIs(from, to, scope) {
 }
 
 // ============================================================
-// 2) ⚠️ 🅲: شيكات KPI — محذوفة
-// ============================================================
-// computeChecksKPIs() — كانت تحسب pending/overdue/dueSoon
-// getMiniUpcomingChecks() — كانت تُرجع 5 شيكات قريبة
-// Check أُلغي — هذه الدوال لم تعد موجودة.
-
-// ============================================================
-// 3) أصناف تحت الحد الأدنى
+// 2) ✅ #7: بطاقة 1 — الفواتير غير المدفوعة (pending + partial)
 // ============================================================
 
-async function computeLowStock(limit) {
-  const pipeline = [
-    { $match: { isQuarantined: false } },
+async function computeUnpaidInvoices(scope) {
+  const filter = {
+    ...scope,
+    status: { $in: [INVOICE_STATUSES.PENDING, INVOICE_STATUSES.PARTIAL] },
+    remainingAmount: { $gt: 0 },
+  };
+
+  const [result] = await Invoice.aggregate([
+    { $match: filter },
     {
       $group: {
-        _id: '$item',
-        totalQty: { $sum: '$quantity' },
+        _id: null,
+        count: { $sum: 1 },
+        totalRemaining: { $sum: '$remainingAmount' },
       },
     },
-    {
-      $lookup: {
-        from: 'items',
-        localField: '_id',
-        foreignField: '_id',
-        as: 'item',
-      },
-    },
-    { $unwind: '$item' },
-    {
-      $match: {
-        'item.isActive': true,
-        'item.reorderLevel': { $gt: 0 },
-        $expr: { $lte: ['$totalQty', '$item.reorderLevel'] },
-      },
-    },
-  ];
-
-  const [totalCount, items] = await Promise.all([
-    Stock.aggregate([...pipeline, { $count: 'total' }]),
-    Stock.aggregate([
-      ...pipeline,
-      {
-        $project: {
-          _id: 1,
-          totalQty: 1,
-          tradeName: '$item.tradeName',
-          scientificName: '$item.scientificName',
-          barcode: '$item.barcode',
-          reorderLevel: '$item.reorderLevel',
-          deficit: { $subtract: ['$item.reorderLevel', '$totalQty'] },
-        },
-      },
-      { $sort: { totalQty: 1 } },
-      { $limit: limit },
-    ]),
   ]);
 
   return {
-    total: totalCount[0]?.total || 0,
-    items: items.map((r) => ({
-      itemId: r._id,
-      tradeName: r.tradeName,
-      scientificName: r.scientificName,
-      barcode: r.barcode || '',
-      quantity: round2(r.totalQty),
-      reorderLevel: r.reorderLevel,
-      deficit: round2(r.deficit),
-    })),
+    count: result?.count || 0,
+    totalRemaining: round2(result?.totalRemaining || 0),
+    link: '/sales/invoices?unpaid=true',
   };
 }
 
 // ============================================================
-// 4) اللقطة المالية (أرصدة الصناديق + البنك)
+// 3) ✅ #7: بطاقة 2 — الفواتير المتأخرة (overdue)
+// ============================================================
+
+async function computeOverdueInvoices(scope) {
+  const now = new Date();
+  const filter = {
+    ...scope,
+    status: { $in: [INVOICE_STATUSES.PENDING, INVOICE_STATUSES.PARTIAL, INVOICE_STATUSES.OVERDUE] },
+    remainingAmount: { $gt: 0 },
+    dueDate: { $lt: now, $ne: null },
+  };
+
+  const [result] = await Invoice.aggregate([
+    { $match: filter },
+    {
+      $group: {
+        _id: null,
+        count: { $sum: 1 },
+        totalRemaining: { $sum: '$remainingAmount' },
+        oldestDueDate: { $min: '$dueDate' },
+      },
+    },
+  ]);
+
+  const oldestDueDate = result?.oldestDueDate || null;
+  const maxDaysOverdue = oldestDueDate
+    ? Math.ceil((now.getTime() - new Date(oldestDueDate).getTime()) / 86400000)
+    : 0;
+
+  return {
+    count: result?.count || 0,
+    totalRemaining: round2(result?.totalRemaining || 0),
+    maxDaysOverdue,
+    link: '/sales/invoices?overdue=true',
+  };
+}
+
+// ============================================================
+// 4) ✅ #7: بطاقة 3 — قاربت السداد (خلال 7 أيام قادمة)
+// ============================================================
+
+async function computeDueSoonInvoices(scope) {
+  const now = new Date();
+  const sevenDaysFromNow = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+  const filter = {
+    ...scope,
+    status: { $in: [INVOICE_STATUSES.PENDING, INVOICE_STATUSES.PARTIAL] },
+    remainingAmount: { $gt: 0 },
+    dueDate: { $gte: now, $lte: sevenDaysFromNow },
+  };
+
+  const [result] = await Invoice.aggregate([
+    { $match: filter },
+    {
+      $group: {
+        _id: null,
+        count: { $sum: 1 },
+        totalRemaining: { $sum: '$remainingAmount' },
+        nearestDueDate: { $min: '$dueDate' },
+      },
+    },
+  ]);
+
+  const nearestDueDate = result?.nearestDueDate || null;
+  const minDaysUntilDue = nearestDueDate
+    ? Math.ceil((new Date(nearestDueDate).getTime() - now.getTime()) / 86400000)
+    : null;
+
+  return {
+    count: result?.count || 0,
+    totalRemaining: round2(result?.totalRemaining || 0),
+    minDaysUntilDue,
+    link: '/sales/invoices?dueSoon=true',
+  };
+}
+
+// ============================================================
+// 5) ✅ #7: بطاقة 4 — أصناف تحت الحد الأدنى
+// ============================================================
+
+async function computeBelowReorder() {
+  const items = await Item.find({ isActive: true, reorderLevel: { $gt: 0 } })
+    .select('_id tradeName scientificName reorderLevel')
+    .lean();
+
+  if (items.length === 0) {
+    return { count: 0, link: '/inventory/items?filter=lowStock' };
+  }
+
+  const itemIds = items.map((i) => i._id);
+
+  const totals = await Stock.aggregate([
+    { $match: { item: { $in: itemIds }, isQuarantined: false, quantity: { $gt: 0 } } },
+    { $group: { _id: '$item', totalQty: { $sum: '$quantity' } } },
+  ]);
+
+  const totalByItem = new Map(totals.map((t) => [String(t._id), t.totalQty]));
+
+  let count = 0;
+  for (const item of items) {
+    const totalQty = totalByItem.get(String(item._id)) || 0;
+    if (totalQty <= item.reorderLevel) count += 1;
+  }
+
+  return { count, link: '/inventory/items?filter=lowStock' };
+}
+
+// ============================================================
+// 6) ✅ #7: بطاقة 5 — دفعات قاربت الانتهاء (90 يوم)
+// ============================================================
+
+async function computeExpiringSoon() {
+  const settings = await Settings.getSettings();
+  const days = settings.inventory?.expiryWarningDays || 90;
+  const threshold = new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+
+  const [result] = await Stock.aggregate([
+    {
+      $match: {
+        quantity: { $gt: 0 },
+        isQuarantined: false,
+        expiry: { $gt: new Date(), $lte: threshold },
+      },
+    },
+    { $group: { _id: null, count: { $sum: 1 }, totalQty: { $sum: '$quantity' } } },
+  ]);
+
+  return {
+    count: result?.count || 0,
+    totalQty: round2(result?.totalQty || 0),
+    thresholdDays: days,
+    link: '/inventory/stock?filter=expiring',
+  };
+}
+
+// ============================================================
+// 7) ✅ #7: بطاقة 6 — دفعات منتهية فعلاً
+// ============================================================
+
+async function computeExpiredBatches() {
+  const [result] = await Stock.aggregate([
+    {
+      $match: {
+        quantity: { $gt: 0 },
+        isQuarantined: false,
+        expiry: { $lt: new Date() },
+      },
+    },
+    { $group: { _id: null, count: { $sum: 1 }, totalQty: { $sum: '$quantity' } } },
+  ]);
+
+  return {
+    count: result?.count || 0,
+    totalQty: round2(result?.totalQty || 0),
+    link: '/inventory/stock?filter=expired',
+  };
+}
+
+// ============================================================
+// 8) ✅ #7: بطاقة أقساط (تجهيزاً لـ #3 — مؤقتاً 0 حتى تنفيذ #3)
+// ============================================================
+
+async function computeInstallmentsDue(scope) {
+  const now = new Date();
+  const threeDaysFromNow = new Date(now.getTime() + 3 * 24 * 60 * 60 * 1000);
+
+  const invoices = await Invoice.find({
+    ...scope,
+    paymentType: 'installments',
+    status: { $nin: [INVOICE_STATUSES.DRAFT, INVOICE_STATUSES.CANCELLED, INVOICE_STATUSES.PAID] },
+    remainingAmount: { $gt: 0 },
+    'installments.0': { $exists: true },
+  })
+    .select('installments')
+    .lean();
+
+  let totalCount = 0;
+  let totalAmount = 0;
+  let dueSoonCount = 0;
+  let overdueCount = 0;
+
+  for (const inv of invoices) {
+    for (const inst of inv.installments || []) {
+      if (inst.status === 'paid') continue;
+      totalCount += 1;
+      totalAmount += (inst.amount || 0) - (inst.paidAmount || 0);
+
+      const dueDate = new Date(inst.dueDate);
+      if (dueDate < now) {
+        overdueCount += 1;
+      } else if (dueDate <= threeDaysFromNow) {
+        dueSoonCount += 1;
+      }
+    }
+  }
+
+  return {
+    count: totalCount,
+    totalAmount: round2(totalAmount),
+    dueSoonCount,
+    overdueCount,
+    link: '/installments/due',
+  };
+}
+
+/**
+ * ✅ #2: مستندات ضبط معلقة للاعتماد.
+ */
+async function computePendingAdjustments() {
+  const { StockAdjustment } = await import('../models/StockAdjustment.js');
+  const [result] = await StockAdjustment.aggregate([
+    { $match: { status: 'pending_approval' } },
+    { $group: { _id: null, count: { $sum: 1 } } },
+  ]);
+  return {
+    count: result?.count || 0,
+    link: '/inventory/stock-adjustments?status=pending_approval',
+  };
+}
+
+// ============================================================
+// 9) ✅ #7: اللقطة المالية (أرصدة الصناديق + البنك)
 // ============================================================
 
 async function computeFinancialSnapshot() {
   const [funds, banks] = await Promise.all([
-    CashFund.find({ isActive: true })
-      .select('name code currentBalance isDefault')
-      .lean(),
-    BankAccount.find({ isActive: true })
-      .select('name bankName accountNumber currentBalance')
-      .lean(),
+    CashFund.find({ isActive: true }).select('name code currentBalance isDefault').lean(),
+    BankAccount.find({}).select('name bankName accountNumber currentBalance').lean(),
   ]);
 
   const totalCash = funds.reduce((sum, f) => sum + (f.currentBalance || 0), 0);
@@ -276,7 +435,7 @@ async function computeFinancialSnapshot() {
 }
 
 // ============================================================
-// 5) الحركة النقدية (دخول/خروج) في الفترة
+// 10) الحركة النقدية (دخول/خروج) في الفترة
 // ============================================================
 
 async function computeCashFlow(from, to) {
@@ -309,13 +468,12 @@ async function computeCashFlow(from, to) {
 }
 
 // ============================================================
-// 6) رسم المبيعات اليومي (Line)
+// 11) رسم المبيعات اليومي (Line)
 // ============================================================
 
 async function computeSalesTrend(days, scope) {
   const end = new Date();
   end.setHours(23, 59, 59, 999);
-
   const start = new Date();
   start.setDate(start.getDate() - (days - 1));
   start.setHours(0, 0, 0, 0);
@@ -333,7 +491,6 @@ async function computeSalesTrend(days, scope) {
   ]);
 
   const byDate = new Map(results.map((r) => [r._id, r]));
-
   const series = [];
   const cursor = new Date(start);
   while (cursor <= end) {
@@ -351,7 +508,7 @@ async function computeSalesTrend(days, scope) {
 }
 
 // ============================================================
-// 7) توزيع المبيعات حسب التصنيف (Donut)
+// 12) توزيع المبيعات حسب التصنيف (Donut)
 // ============================================================
 
 async function computeCategoryDistribution(from, to, scope) {
@@ -387,7 +544,7 @@ async function computeCategoryDistribution(from, to, scope) {
 }
 
 // ============================================================
-// 8) توزيع المبيعات حسب المندوب (Bar)
+// 13) توزيع المبيعات حسب المندوب (Bar)
 // ============================================================
 
 async function computeSalesByRep(from, to) {
@@ -432,18 +589,149 @@ async function computeSalesByRep(from, to) {
 }
 
 // ============================================================
-// 9) جداول مصغرة
+// 14) ✅ #7: Top Sellers + Bottom Sellers (بالكمية أو القيمة)
+// ============================================================
+
+/**
+ * @param {'quantity'|'value'} metric
+ * @param {number} limit
+ * @param {Date} from
+ * @param {Date} to
+ * @param {Object} scope
+ * @param {'top'|'bottom'} direction
+ */
+async function computeSellers(metric, limit, from, to, scope, direction) {
+  const sortKey = metric === 'value' ? 'totalValue' : 'totalQuantity';
+
+  const pipeline = [
+    { $match: invoiceBaseMatch(from, to, scope) },
+    { $unwind: '$items' },
+    {
+      $group: {
+        _id: '$items.item',
+        totalQuantity: { $sum: '$items.quantity' },
+        totalValue: { $sum: '$items.total' },
+        invoicesCount: { $addToSet: '$_id' },
+      },
+    },
+    {
+      $lookup: {
+        from: 'items',
+        localField: '_id',
+        foreignField: '_id',
+        as: 'item',
+      },
+    },
+    { $unwind: { path: '$item', preserveNullAndEmptyArrays: true } },
+    {
+      $project: {
+        itemId: '$_id',
+        tradeName: '$item.tradeName',
+        scientificName: '$item.scientificName',
+        category: '$item.category',
+        totalQuantity: 1,
+        totalValue: 1,
+        invoicesCount: { $size: '$invoicesCount' },
+      },
+    },
+    { $sort: { [sortKey]: direction === 'top' ? -1 : 1 } },
+    { $limit: limit * 2 }, // نجلب ضعف العدد (للـ sparkline)
+  ];
+
+  const rows = await Invoice.aggregate(pipeline);
+
+  // Sparkline: آخر 7 أيام لكل صنف (Top N فقط)
+  const itemIds = rows.slice(0, limit).map((r) => r.itemId);
+  const sparklines = await computeSparklines(itemIds, scope);
+
+  return rows.slice(0, limit).map((r) => ({
+    itemId: r.itemId,
+    tradeName: r.tradeName || '—',
+    scientificName: r.scientificName || '',
+    category: r.category || '',
+    totalQuantity: round2(r.totalQuantity),
+    totalValue: round2(r.totalValue),
+    invoicesCount: r.invoicesCount,
+    sparkline: sparklines.get(String(r.itemId)) || [],
+  }));
+}
+
+/**
+ * Sparkline: مبيعات آخر 7 أيام لكل صنف.
+ * @returns {Map<string, Array<{date, quantity, value}>>}
+ */
+async function computeSparklines(itemIds, scope) {
+  if (!itemIds || itemIds.length === 0) return new Map();
+
+  const sevenDaysAgo = new Date();
+  sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 6);
+  sevenDaysAgo.setHours(0, 0, 0, 0);
+  const now = new Date();
+  now.setHours(23, 59, 59, 999);
+
+  const results = await Invoice.aggregate([
+    {
+      $match: {
+        ...invoiceBaseMatch(sevenDaysAgo, now, scope),
+        'items.item': { $in: itemIds },
+      },
+    },
+    { $unwind: '$items' },
+    { $match: { 'items.item': { $in: itemIds } } },
+    {
+      $group: {
+        _id: {
+          item: '$items.item',
+          date: { $dateToString: { format: '%Y-%m-%d', date: '$invoiceDate' } },
+        },
+        quantity: { $sum: '$items.quantity' },
+        value: { $sum: '$items.total' },
+      },
+    },
+    { $sort: { '_id.date': 1 } },
+  ]);
+
+  const map = new Map();
+  for (const itemId of itemIds) {
+    map.set(String(itemId), []);
+  }
+
+  const byItem = new Map();
+  for (const r of results) {
+    const key = String(r._id.item);
+    if (!byItem.has(key)) byItem.set(key, new Map());
+    byItem.get(key).set(r._id.date, { quantity: r.quantity, value: round2(r.value) });
+  }
+
+  // بناء 7 نقاط لكل صنف
+  for (const [itemId, dateMap] of byItem) {
+    const series = [];
+    const cursor = new Date(sevenDaysAgo);
+    while (cursor <= now) {
+      const dateStr = cursor.toISOString().slice(0, 10);
+      const entry = dateMap.get(dateStr);
+      series.push({
+        date: dateStr,
+        quantity: round2(entry?.quantity || 0),
+        value: round2(entry?.value || 0),
+      });
+      cursor.setDate(cursor.getDate() + 1);
+    }
+    map.set(itemId, series);
+  }
+
+  return map;
+}
+
+// ============================================================
+// 15) جداول مصغرة
 // ============================================================
 
 async function getMiniPendingInvoices(limit, scope) {
   const invoices = await Invoice.find({
     ...scope,
     status: {
-      $in: [
-        INVOICE_STATUSES.PENDING,
-        INVOICE_STATUSES.PARTIAL,
-        INVOICE_STATUSES.OVERDUE,
-      ],
+      $in: [INVOICE_STATUSES.PENDING, INVOICE_STATUSES.PARTIAL, INVOICE_STATUSES.OVERDUE],
     },
     remainingAmount: { $gt: 0 },
   })
@@ -469,16 +757,12 @@ async function getMiniPendingInvoices(limit, scope) {
   }));
 }
 
-// ⚠️ 🅲: getMiniUpcomingChecks() — محذوفة (Check أُلغي)
-
 // ============================================================
 // Orchestrator
 // ============================================================
 
 /**
- * جمع كل بيانات الداشبورد.
- *
- * ✅ 🅲: حُذف checksKPIs + upcomingChecks (Check أُلغي).
+ * جمع كل بيانات الداشبورد — 10 بطاقات + رسوم + جداول.
  */
 export async function getDashboardData({
   req,
@@ -487,16 +771,25 @@ export async function getDashboardData({
   to,
   trendDays = 30,
   lowStockLimit = 5,
+  topMetric = 'value',       // ✅ #7: 'value' | 'quantity'
+  topLimit = 5,              // ✅ #7
 }) {
   const resolved = resolvePeriod(period, from, to);
   const prev = previousPeriod(resolved.from, resolved.to);
   const scope = buildScope(req);
 
+  // ✅ v10.20: pendingAdjustments أُضيفت — ترتيبها في القائمتين متطابق
   const [
     currentSales,
     previousSales,
-    // ⚠️ 🅲: حُذف checksKPIs
-    lowStock,
+    unpaid,
+    overdue,
+    dueSoon,
+    belowReorder,
+    expiringSoon,
+    expired,
+    installmentsDue,
+    pendingAdjustments,   // ✅ FIX: كان مفقوداً
     financialSnapshot,
     cashFlowCurrent,
     cashFlowPrevious,
@@ -504,12 +797,19 @@ export async function getDashboardData({
     categoryDistribution,
     salesByRep,
     pendingInvoices,
-    // ⚠️ 🅲: حُذف upcomingChecks
+    topSellers,
+    bottomSellers,
   ] = await Promise.all([
     computeSalesKPIs(resolved.from, resolved.to, scope),
     computeSalesKPIs(prev.from, prev.to, scope),
-    // ⚠️ 🅲: حُذف computeChecksKPIs()
-    computeLowStock(lowStockLimit),
+    computeUnpaidInvoices(scope),
+    computeOverdueInvoices(scope),
+    computeDueSoonInvoices(scope),
+    computeBelowReorder(),
+    computeExpiringSoon(),
+    computeExpiredBatches(),
+    computeInstallmentsDue(scope),
+    computePendingAdjustments(),   // ✅ FIX: كانت مفقودة
     computeFinancialSnapshot(),
     computeCashFlow(resolved.from, resolved.to),
     computeCashFlow(prev.from, prev.to),
@@ -517,7 +817,8 @@ export async function getDashboardData({
     computeCategoryDistribution(resolved.from, resolved.to, scope),
     req.user.role === 'sales_rep' ? Promise.resolve([]) : computeSalesByRep(resolved.from, resolved.to),
     getMiniPendingInvoices(5, scope),
-    // ⚠️ 🅲: حُذف getMiniUpcomingChecks()
+    computeSellers(topMetric, topLimit, resolved.from, resolved.to, scope, 'top'),
+    computeSellers(topMetric, topLimit, resolved.from, resolved.to, scope, 'bottom'),
   ]);
 
   return {
@@ -544,9 +845,16 @@ export async function getDashboardData({
         current: cashFlowCurrent,
         previous: cashFlowPrevious,
       },
-      // ⚠️ 🅲: حُذف checks: checksKPIs
-      lowStock: {
-        total: lowStock.total,
+      // ✅ #7: 10 بطاقات
+      cards: {
+        unpaid,
+        overdue,
+        dueSoon,
+        belowReorder,
+        expiringSoon,
+        expired,
+        installmentsDue,
+        pendingAdjustments,   // ✅ يعمل الآن
       },
       financial: financialSnapshot,
     },
@@ -557,12 +865,14 @@ export async function getDashboardData({
     },
     tables: {
       pendingInvoices,
-      // ⚠️ 🅲: حُذف upcomingChecks
-      lowStockItems: lowStock.items,
+      topSellers,
+      bottomSellers,
     },
     meta: {
       generatedAt: new Date(),
       trendDays,
+      topMetric,
+      topLimit,
       scope: scope.salesRep ? 'sales_rep' : scope.pharmacy ? 'pharmacy' : 'all',
     },
   };

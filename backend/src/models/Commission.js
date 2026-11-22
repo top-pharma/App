@@ -3,11 +3,14 @@
  * @description
  * إعدادات عمولة المندوب — مع بونص متدرّج وبونص خاص.
  *
- * لماذا هذا الملف؟
- * - متطلب: "عمولات + بونص متدرج + بونص خاص".
- * - كل مندوب له إعداداته الخاصة (baseCommission + tiers + specialBonuses).
- * - نُوفّر فترة سريان (effectiveFrom/effectiveTo) لتغيير الإعدادات
- *   دون التأثير على العمولات المحتسبة سابقاً.
+ * ✅ v10.15 (2026-11-18) — #9 Sales Reps:
+ * - إضافة basedOn: 'subtotal' | 'collected' | 'margin' — default: 'collected'
+ *   يحدد على أي أساس تُحسب العمولة:
+ *   - subtotal: إجمالي الفاتورة (قبل الخصم والضريبة)
+ *   - collected: ما تم تحصيله فعلياً (دفعات + أقساط) — يحل مشكلة الديون
+ *   - margin: هامش الربح (subtotal - COGS)
+ * - إضافة collectIncentivePercent: نسبة حافز التحصيل (override لـ Settings)
+ * - إضافة calculateOnBase(baseAmount) method — تُستخدم من commissionService
  */
 
 import mongoose from 'mongoose';
@@ -22,6 +25,17 @@ const { Schema, model } = mongoose;
 export const COMMISSION_BASE_TYPES = Object.freeze({
   PERCENTAGE: 'percentage',
   FIXED: 'fixed',
+});
+
+/**
+ * أساس احتساب العمولة.
+ * @readonly
+ * @enum {string}
+ */
+export const COMMISSION_BASED_ON = Object.freeze({
+  SUBTOTAL: 'subtotal',      // إجمالي الفاتورة قبل الخصم
+  COLLECTED: 'collected',    // المُحصَّل فعلياً (default — #9)
+  MARGIN: 'margin',          // هامش الربح (subtotal - COGS)
 });
 
 /**
@@ -65,6 +79,19 @@ const commissionSchema = new Schema(
     },
 
     /**
+     * ✅ #9 — أساس احتساب العمولة.
+     * - subtotal: على إجمالي الفاتورة (القديم — قبل #9)
+     * - collected: على المُحصَّل فعلياً (default — #9)
+     * - margin: على هامش الربح
+     */
+    basedOn: {
+      type: String,
+      enum: Object.values(COMMISSION_BASED_ON),
+      default: COMMISSION_BASED_ON.COLLECTED,
+      index: true,
+    },
+
+    /**
      * نوع العمولة الأساسية.
      */
     baseCommission: {
@@ -84,23 +111,28 @@ const commissionSchema = new Schema(
     },
 
     /**
+     * ✅ #9 — نسبة حافز التحصيل (من المبالغ المُحصَّلة المتأخرة سابقاً).
+     * null = استخدم Settings.sales.salesRepCollectIncentivePercent
+     */
+    collectIncentivePercent: {
+      type: Number,
+      default: null,
+      min: 0,
+      max: 100,
+    },
+
+    /**
      * شرائح البونص المتدرّج.
-     * يجب أن تكون متتالية بلا فجوات ولا تداخل (نتحقق في validator).
      */
     tiers: {
       type: [tierSchema],
       default: [],
       validate: {
         validator: (arr) => {
-          if (!Array.isArray(arr) || arr.length === 0) {
-            return true;
-          }
-          // نتحقق من عدم التداخل والترتيب التصاعدي.
+          if (!Array.isArray(arr) || arr.length === 0) return true;
           const sorted = [...arr].sort((a, b) => a.minSales - b.minSales);
           for (let i = 1; i < sorted.length; i += 1) {
-            if (sorted[i].minSales <= sorted[i - 1].maxSales) {
-              return false;
-            }
+            if (sorted[i].minSales <= sorted[i - 1].maxSales) return false;
           }
           return true;
         },
@@ -159,7 +191,6 @@ const commissionSchema = new Schema(
 
 /**
  * فهرس لضمان إعدادات نشطة واحدة لكل مندوب في أي وقت.
- * (نسمح بإعدادات قديمة معطّلة للتاريخ).
  */
 commissionSchema.index(
   { salesRep: 1, isActive: 1 },
@@ -171,34 +202,34 @@ commissionSchema.index(
 );
 
 /**
- * حساب العمولة الأساسية لمبلغ مبيعات.
- * @param {number} salesAmount
+ * ✅ #9 — حساب العمولة الأساسية على أساس محدّد.
+ * @param {number} baseAmount — المبلغ الأساسي (subtotal أو collected أو margin)
+ * @param {number} [invoiceCount=1] — عدد الفواتير (لـ FIXED)
  * @returns {number}
  */
 commissionSchema.methods.calculateBaseCommission = function calculateBaseCommission(
-  salesAmount
+  baseAmount,
+  invoiceCount = 1
 ) {
-  if (!Number.isFinite(salesAmount) || salesAmount <= 0) {
+  if (!Number.isFinite(baseAmount) || baseAmount <= 0) {
     return 0;
   }
   if (this.baseCommission === COMMISSION_BASE_TYPES.PERCENTAGE) {
-    return (salesAmount * this.baseRate) / 100;
+    return (baseAmount * this.baseRate) / 100;
   }
-  // fixed = مبلغ ثابت لكل فاتورة (يُحسب في الخدمة بحسب عدد الفواتير).
-  return this.baseRate;
+  // fixed = مبلغ ثابت لكل فاتورة
+  return this.baseRate * Math.max(1, invoiceCount);
 };
 
 /**
  * إيجاد شريحة البونص المناسبة لمبلغ مبيعات.
- * @param {number} salesAmount
- * @returns {number} bonusRate أو 0.
  */
-commissionSchema.methods.findTierBonus = function findTierBonus(salesAmount) {
+commissionSchema.methods.findTierBonus = function findTierBonus(baseAmount) {
   if (!Array.isArray(this.tiers) || this.tiers.length === 0) {
     return 0;
   }
   const tier = this.tiers.find(
-    (t) => salesAmount >= t.minSales && salesAmount <= t.maxSales
+    (t) => baseAmount >= t.minSales && baseAmount <= t.maxSales
   );
   return tier ? tier.bonusRate : 0;
 };

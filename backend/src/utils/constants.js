@@ -3,37 +3,19 @@
  * @description
  * الثوابت المشتركة في التطبيق — Phase 0-5.
  *
- * ⚠️ AUDIT_ACTIONS يُعاد تصديره من models/AuditLog.js
- *    (المصدر الوحيد للحقيقة — يمنع الازدواجية).
- *
- * ✅ 🅱 (2026-11-08):
- * - حذف DELIVERY_NOTE_STATUS.
- * - حذف CASH_TRANSACTION_REFERENCES.DELIVERY_NOTE.
- *
- * ✅ 🅲 (2026-11-08):
- * - حذف CHECK_STATUS (4 حالات).
- * - حذف CHECK_TYPES (2 نوع).
- * - حذف PAYMENT_METHODS.CHECK.
- * - حذف CASH_TRANSACTION_METHODS.CHECK.
- * - حذف CASH_TRANSACTION_REFERENCES.CHECK.
- * - حذف ACCOUNTING_ENTRY_TYPES.CHECK_* (5 أنواع).
- *
- * المبادئ:
- *  - كل ثابت مجمّد (Object.freeze) — لا تعديل.
- *  - القيم تتوافق مع enum في النماذج.
+ * ✅ v10.15 (2026-11-18) — #9 + #3 تجهيزاً:
+ * - + SALES_REP_TARGET_PERIODS + SALES_REP_TARGET_STATUSES
+ * - + COMMISSION_BASED_ON
+ * - + INSTALLMENT_STATUSES (تجهيزاً لـ #3)
+ * - + NOTIFICATION_TYPES.INSTALLMENT_DUE + INSTALLMENT_OVERDUE
  */
 
-/* ─────────────────────────────────────────────────────────────
- * 1) سجل التدقيق (Audit Log)
- * ─────────────────────────────────────────────────────────────
- */
 import { AUDIT_ACTIONS } from '../models/AuditLog.js';
 export { AUDIT_ACTIONS };
 
 /* ─────────────────────────────────────────────────────────────
- * 2) أكواد الأدوار (Role Codes)
- * ─────────────────────────────────────────────────────────────
- */
+ * 1) أكواد الأدوار
+ * ───────────────────────────────────────────────────────────── */
 export const ROLE_CODES = Object.freeze({
   ADMIN: 'admin',
   STOREKEEPER: 'storekeeper',
@@ -43,9 +25,8 @@ export const ROLE_CODES = Object.freeze({
 });
 
 /* ─────────────────────────────────────────────────────────────
- * 3) حالات الفاتورة (Invoice Status)
- * ─────────────────────────────────────────────────────────────
- */
+ * 2) حالات الفاتورة
+ * ───────────────────────────────────────────────────────────── */
 export const INVOICE_STATUS = Object.freeze({
   DRAFT: 'draft',
   PENDING: 'pending',
@@ -56,21 +37,8 @@ export const INVOICE_STATUS = Object.freeze({
 });
 
 /* ─────────────────────────────────────────────────────────────
- * 4) ⚠️ 🅲: CHECK_STATUS — محذوف
- *    (كان: pending / paid / bounced / cancelled)
- * ─────────────────────────────────────────────────────────────
- */
-
-/* ─────────────────────────────────────────────────────────────
- * 5) ⚠️ 🅲: CHECK_TYPES — محذوف
- *    (كان: incoming / outgoing)
- * ─────────────────────────────────────────────────────────────
- */
-
-/* ─────────────────────────────────────────────────────────────
- * 6) أنواع الدفع (Payment Types)
- * ─────────────────────────────────────────────────────────────
- */
+ * 3) أنواع الدفع
+ * ───────────────────────────────────────────────────────────── */
 export const PAYMENT_TYPES = Object.freeze({
   CASH: 'cash',
   CREDIT: 'credit',
@@ -78,35 +46,26 @@ export const PAYMENT_TYPES = Object.freeze({
 });
 
 /* ─────────────────────────────────────────────────────────────
- * 7) طرق الدفع (Payment Methods)
- * ─────────────────────────────────────────────────────────────
- * ✅ 🅲: حُذف CHECK — فقط CASH + BANK
- */
+ * 4) طرق الدفع
+ * ───────────────────────────────────────────────────────────── */
 export const PAYMENT_METHODS = Object.freeze({
   CASH: 'cash',
   BANK: 'bank',
 });
 
 /* ─────────────────────────────────────────────────────────────
- * 8) الحركات النقدية (Cash Transactions)
- * ─────────────────────────────────────────────────────────────
- */
+ * 5) الحركات النقدية
+ * ───────────────────────────────────────────────────────────── */
 export const CASH_TRANSACTION_DIRECTIONS = Object.freeze({
   IN: 'in',
   OUT: 'out',
 });
 
-/**
- * ✅ 🅲: حُذف CHECK — فقط CASH + BANK
- */
 export const CASH_TRANSACTION_METHODS = Object.freeze({
   CASH: 'cash',
   BANK: 'bank',
 });
 
-/**
- * ✅ 🅲: حُذف DELIVERY_NOTE (🅱) + CHECK (🅲).
- */
 export const CASH_TRANSACTION_REFERENCES = Object.freeze({
   MANUAL: 'manual',
   INVOICE: 'invoice',
@@ -115,15 +74,15 @@ export const CASH_TRANSACTION_REFERENCES = Object.freeze({
   SUPPLIER_RETURN: 'supplier_return',
   TRANSFER: 'transfer',
   EXPENSE: 'expense',
+  SALES_REP_TRANSACTION: 'sales_rep_transaction',
 });
 
 /* ─────────────────────────────────────────────────────────────
- * 9) حالات مرتجع العميل (Customer Return)
- * ─────────────────────────────────────────────────────────────
- */
+ * 6) حالات مرتجع العميل
+ * ───────────────────────────────────────────────────────────── */
 export const CUSTOMER_RETURN_STATUS = Object.freeze({
   PENDING: 'pending',
-  APPROVED: 'approved',
+  CONFIRMED: 'confirmed',
   REJECTED: 'rejected',
 });
 
@@ -133,9 +92,8 @@ export const CUSTOMER_RETURN_SETTLEMENT = Object.freeze({
 });
 
 /* ─────────────────────────────────────────────────────────────
- * 10) حالات مرتجع المورد (Supplier Return)
- * ─────────────────────────────────────────────────────────────
- */
+ * 7) حالات مرتجع المورد
+ * ───────────────────────────────────────────────────────────── */
 export const SUPPLIER_RETURN_STATUS = Object.freeze({
   DRAFT: 'draft',
   SENT: 'sent',
@@ -150,9 +108,8 @@ export const SUPPLIER_RETURN_SETTLEMENT = Object.freeze({
 });
 
 /* ─────────────────────────────────────────────────────────────
- * 11) حالات إيصال الاستلام (Purchase Receipt)
- * ─────────────────────────────────────────────────────────────
- */
+ * 8) حالات إيصال الاستلام
+ * ───────────────────────────────────────────────────────────── */
 export const PURCHASE_RECEIPT_STATUS = Object.freeze({
   DRAFT: 'draft',
   RECEIVED: 'received',
@@ -160,16 +117,8 @@ export const PURCHASE_RECEIPT_STATUS = Object.freeze({
 });
 
 /* ─────────────────────────────────────────────────────────────
- * 12) ⚠️ 🅱: DELIVERY_NOTE_STATUS — محذوف
- * ─────────────────────────────────────────────────────────────
- */
-
-/* ─────────────────────────────────────────────────────────────
- * 13) أنواع القيود المحاسبية (Accounting Entry Types)
- * ─────────────────────────────────────────────────────────────
- * ✅ 🅲: حُذفت 5 أنواع CHECK_* (CHECK_RECEIVED, CHECK_COLLECTED,
- *    CHECK_BOUNCED, CHECK_ISSUED, CHECK_PAID)
- */
+ * 9) أنواع القيود المحاسبية
+ * ───────────────────────────────────────────────────────────── */
 export const ACCOUNTING_ENTRY_TYPES = Object.freeze({
   SALE_CASH: 'SALE_CASH',
   SALE_CREDIT: 'SALE_CREDIT',
@@ -177,7 +126,6 @@ export const ACCOUNTING_ENTRY_TYPES = Object.freeze({
   CUSTOMER_PAYMENT: 'CUSTOMER_PAYMENT',
   PURCHASE: 'PURCHASE',
   PURCHASE_RETURN: 'PURCHASE_RETURN',
-  // ⚠️ 🅲: حُذفت CHECK_RECEIVED / CHECK_COLLECTED / CHECK_BOUNCED / CHECK_ISSUED / CHECK_PAID
   CASH_TRANSFER: 'CASH_TRANSFER',
   CASH_DEPOSIT: 'CASH_DEPOSIT',
   CASH_WITHDRAWAL: 'CASH_WITHDRAWAL',
@@ -188,20 +136,19 @@ export const ACCOUNTING_ENTRY_TYPES = Object.freeze({
 });
 
 /* ─────────────────────────────────────────────────────────────
- * 14) أنواع الإشعارات (Notification Types)
- * ─────────────────────────────────────────────────────────────
- * ⚠️ يجب أن تطابق models/Notification.js NOTIFICATION_TYPES حرفياً.
- * ⚠️ في Jobs استخدم الاستيراد من models/Notification.js مباشرة.
- * ⚠️ هذا موجود للاستخدام العام فقط (display, filtering).
- */
+ * 10) أنواع الإشعارات
+ * ───────────────────────────────────────────────────────────── */
 export const NOTIFICATION_TYPES = Object.freeze({
   STOCK_LOW: 'stock_low',
   STOCK_EXPIRING: 'stock_expiring',
   STOCK_EXPIRED: 'stock_expired',
   INVOICE_DUE: 'invoice_due',
   INVOICE_OVERDUE: 'invoice_overdue',
-  CHECK_DUE: 'check_due',        // ← ⚠️ يبقى مؤقتاً (للإشعارات القديمة في DB)
-  CHECK_OVERDUE: 'check_overdue', // ← ⚠️ يبقى مؤقتاً
+  // ✅ #3: تجهيزاً — لا تُستخدم حتى تنفيذ #3
+  INSTALLMENT_DUE: 'installment_due',
+  INSTALLMENT_OVERDUE: 'installment_overdue',
+  CHECK_DUE: 'check_due',
+  CHECK_OVERDUE: 'check_overdue',
   RETURN_GRACE_WARNING: 'return_grace_warning',
   SALES_REP_SETTLEMENT: 'sales_rep_settlement',
   ACCOUNT_LOCKED: 'account_locked',
@@ -215,32 +162,106 @@ export const NOTIFICATION_LEVELS = Object.freeze({
 });
 
 /* ─────────────────────────────────────────────────────────────
- * 15) أنواع المخازن (Warehouse Types)
- * ─────────────────────────────────────────────────────────────
- */
+ * 11) أنواع المخازن
+ * ───────────────────────────────────────────────────────────── */
 export const WAREHOUSE_TYPES = Object.freeze({
   MAIN: 'main',
   BRANCH: 'branch',
 });
 
 /* ─────────────────────────────────────────────────────────────
- * 16) ثوابت مالية
- * ─────────────────────────────────────────────────────────────
- */
+ * 12) ✅ #9 — أساس احتساب العمولة (re-export من Commission.js)
+ * ───────────────────────────────────────────────────────────── */
+export const COMMISSION_BASED_ON = Object.freeze({
+  SUBTOTAL: 'subtotal',
+  COLLECTED: 'collected',
+  MARGIN: 'margin',
+});
+
+/* ─────────────────────────────────────────────────────────────
+ * 13) ✅ #9 — أنواع فترات أهداف المناديب
+ * ───────────────────────────────────────────────────────────── */
+export const SALES_REP_TARGET_PERIODS = Object.freeze({
+  MONTHLY: 'monthly',
+  QUARTERLY: 'quarterly',
+  YEARLY: 'yearly',
+});
+
+export const SALES_REP_TARGET_STATUSES = Object.freeze({
+  ACTIVE: 'active',
+  ACHIEVED: 'achieved',
+  MISSED: 'missed',
+  CANCELLED: 'cancelled',
+});
+
+/* ─────────────────────────────────────────────────────────────
+ * 14) ✅ #3 — تجهيزاً: حالات الأقساط
+ * ───────────────────────────────────────────────────────────── */
+export const INSTALLMENT_STATUSES = Object.freeze({
+  PENDING: 'pending',
+  PAID: 'paid',
+  PARTIAL: 'partial',
+  OVERDUE: 'overdue',
+});
+
+/* ─────────────────────────────────────────────────────────────
+ * 15) ثوابت مالية
+ * ───────────────────────────────────────────────────────────── */
 export const CURRENCY = 'SDG';
 export const ROUNDING_TOLERANCE = 0.01;
 
 /* ─────────────────────────────────────────────────────────────
- * 17) التصدير الافتراضي
- * ─────────────────────────────────────────────────────────────
- * ✅ 🅲: حُذفت CHECK_STATUS + CHECK_TYPES
- */
+ * 16) التصدير الافتراضي
+ * ───────────────────────────────────────────────────────────── */
+
+/* ─────────────────────────────────────────────────────────────
+ * 17) ✅ #2: جرد المخازن (Stocktake + StockAdjustment)
+ * ───────────────────────────────────────────────────────────── */
+
+export const STOCK_ADJUSTMENT_TYPES = Object.freeze({
+  STOCKTAKE: 'stocktake',
+  DAMAGE: 'damage',
+  THEFT: 'theft',
+  EXPIRY: 'expiry',
+  DATA_ENTRY_ERROR: 'data_entry_error',
+  OTHER: 'other',
+});
+
+export const STOCK_ADJUSTMENT_STATUSES = Object.freeze({
+  DRAFT: 'draft',
+  PENDING_APPROVAL: 'pending_approval',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  CANCELLED: 'cancelled',
+});
+
+export const STOCKTAKE_SCOPES = Object.freeze({
+  FULL: 'full',
+  PARTIAL: 'partial',
+});
+
+export const STOCKTAKE_STATUSES = Object.freeze({
+  DRAFT: 'draft',
+  IN_PROGRESS: 'in_progress',
+  COMPLETED: 'completed',
+  CANCELLED: 'cancelled',
+});
+
+export const STOCK_ADJUSTMENT_TYPE_LABELS = Object.freeze({
+  stocktake: 'جرد',
+  damage: 'تلف',
+  theft: 'سرقة',
+  expiry: 'انتهاء صلاحية',
+  data_entry_error: 'خطأ إدخال',
+  other: 'أخرى',
+});
+
+
+
 export default {
   AUDIT_ACTIONS,
   ROLE_CODES,
   INVOICE_STATUS,
-  // ⚠️ 🅲: CHECK_STATUS — محذوف
-  // ⚠️ 🅲: CHECK_TYPES — محذوف
   PAYMENT_TYPES,
   PAYMENT_METHODS,
   CASH_TRANSACTION_DIRECTIONS,
@@ -251,11 +272,19 @@ export default {
   SUPPLIER_RETURN_STATUS,
   SUPPLIER_RETURN_SETTLEMENT,
   PURCHASE_RECEIPT_STATUS,
-  // ⚠️ 🅱: DELIVERY_NOTE_STATUS — محذوف
   ACCOUNTING_ENTRY_TYPES,
   NOTIFICATION_TYPES,
   NOTIFICATION_LEVELS,
   WAREHOUSE_TYPES,
+  COMMISSION_BASED_ON,
+  SALES_REP_TARGET_PERIODS,
+  SALES_REP_TARGET_STATUSES,
+  INSTALLMENT_STATUSES,
   CURRENCY,
   ROUNDING_TOLERANCE,
+    STOCK_ADJUSTMENT_TYPES,
+  STOCK_ADJUSTMENT_STATUSES,
+  STOCKTAKE_SCOPES,
+  STOCKTAKE_STATUSES,
+  STOCK_ADJUSTMENT_TYPE_LABELS,
 };

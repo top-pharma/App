@@ -26,6 +26,9 @@ export const NOTIFICATION_TYPES = Object.freeze({
   STOCK_EXPIRED: 'stock_expired',
   INVOICE_DUE: 'invoice_due',
   INVOICE_OVERDUE: 'invoice_overdue',
+  // ✅ #3: تنبيهات الأقساط
+  INSTALLMENT_DUE: 'installment_due',
+  INSTALLMENT_OVERDUE: 'installment_overdue',
   CHECK_DUE: 'check_due',
   CHECK_OVERDUE: 'check_overdue',
   RETURN_GRACE_WARNING: 'return_grace_warning',

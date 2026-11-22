@@ -20,6 +20,7 @@ import {
   Calendar,
   CircleCheckBig,
   Layers,
+  ClipboardList, FileText,
   Package,
   Pencil,
   Plus,
@@ -444,9 +445,18 @@ function StockPage() {
           </div>
         </div>
 
-        <Button icon={Plus} onClick={openCreateForm}>
-          استلام دفعة
-        </Button>
+                <div className="flex items-center gap-2">
+          {/* ✅ #2: أزرار الجرد والضبط */}
+          <Link to="/inventory/stocktake">
+            <Button variant="outline" icon={ClipboardList}>جرد المخزون</Button>
+          </Link>
+          <Link to="/inventory/stock-adjustments">
+            <Button variant="outline" icon={FileText}>مستندات الضبط</Button>
+          </Link>
+          <Button icon={Plus} onClick={openCreateForm}>
+            استلام دفعة
+          </Button>
+        </div>
       </div>
 
       {/* الإحصائيات */}

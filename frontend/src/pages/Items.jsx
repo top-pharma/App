@@ -2,18 +2,19 @@
  * @file ItemsPage.jsx
  * @description صفحة إدارة الأصناف — قائمة + بحث + إنشاء + تعديل + تعطيل.
  *
- * ✅ (2026-11-10):
- * - إصلاح: ItemForm داخل Modal (بدل عرضه متراكباً مع الصفحة).
- * - تصحيح props: onSuccess/onCancel (بدل onSubmit/onClose).
- * - handleFormSuccess — إغلاق Modal + إعادة تحميل القائمة.
- * - إضافة Modal إلى imports.
+ * ✅ v10.20 (2026-11-21):
+ * - إصلاح: duplicate key 'tradeName' — حذف عمود "الاسم التجاري" المكرر.
+ * - إصلاح: duplicate useEffect (loadItems غير موجود + filterLowStock لم يكن يعمل).
+ * - دمج: filterLowStock + filterAvailable في useEffect واحد.
+ * - إضافة: شارة "غير متاح" (#6) في عمود "الصنف".
  */
 
 import { useEffect, useState } from 'react';
 import {
-  AlertTriangle, ArrowRight, Pencil, Plus, Power, Search, Trash2,
+  AlertTriangle, ArrowRight, Pencil, Plus, History, PackageCheck,
+  Search, Trash2, Eye,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import ItemForm from '../components/Inventory/ItemForm.jsx';
 import Button from '../components/UI/Button.jsx';
@@ -22,10 +23,12 @@ import ConfirmDialog from '../components/UI/ConfirmDialog.jsx';
 import Modal from '../components/UI/Modal.jsx';
 import Pagination from '../components/UI/Pagination.jsx';
 import Table from '../components/UI/Table.jsx';
+
 import { useAuth } from '../hooks/useAuth.js';
 import { useCategories } from '../hooks/useCategories.js';
 import { useItems } from '../hooks/useItems.js';
 import { useToast } from '../hooks/useToast.js';
+
 import { PAGINATION } from '../utils/constants.js';
 import { formatCurrency } from '../utils/formatters.js';
 
@@ -37,10 +40,12 @@ function ItemsPage() {
     items, pagination, loading, error,
     fetchItems, deleteItem, reactivateItem, resetError,
   } = useItems();
+  const navigate = useNavigate();
 
   const [search, setSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
   const [filterActive, setFilterActive] = useState('all');
+  const [filterAvailable, setFilterAvailable] = useState(false); // ✅ #6
   const [filterLowStock, setFilterLowStock] = useState(false);
   const [page, setPage] = useState(PAGINATION.DEFAULT_PAGE);
   const [limit, setLimit] = useState(PAGINATION.DEFAULT_LIMIT);
@@ -52,21 +57,19 @@ function ItemsPage() {
   const [deleting, setDeleting] = useState(false);
 
   // ═══════════════════════════════════════════════
-  // 1. تحميل القائمة
+  // 1. تحميل القائمة (useEffect واحد فقط — مُصلح)
   // ═══════════════════════════════════════════════
-  const loadItems = () => {
+  useEffect(() => {
     const params = { page, limit };
     if (search) params.search = search;
     if (filterCategory) params.category = filterCategory;
     if (filterActive !== 'all') params.isActive = filterActive === 'active';
+    if (filterAvailable) params.available = true;   // ✅ #6
     if (filterLowStock) params.lowStock = true;
-    fetchItems(params);
-  };
 
-  useEffect(() => {
-    loadItems();
+    fetchItems(params);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search, filterCategory, filterActive, filterLowStock]);
+  }, [page, limit, search, filterCategory, filterActive, filterAvailable, filterLowStock]);
 
   // ═══════════════════════════════════════════════
   // 2. فتح/إغلاق النموذج
@@ -87,16 +90,16 @@ function ItemsPage() {
   };
 
   // ═══════════════════════════════════════════════
-  // 3. نجاح الحفظ (إنشاء/تعديل)
+  // 3. نجاح الحفظ
   // ═══════════════════════════════════════════════
   const handleFormSuccess = () => {
+    const wasEditing = Boolean(editingItem);
     closeForm();
-    toast.success(editingItem ? 'تم تعديل الصنف بنجاح.' : 'تم إنشاء الصنف بنجاح.');
-    loadItems();
+    toast.success(wasEditing ? 'تم تعديل الصنف بنجاح.' : 'تم إنشاء الصنف بنجاح.');
   };
 
   // ═══════════════════════════════════════════════
-  // 4. تعطيل الصنف
+  // 4. تعطيل
   // ═══════════════════════════════════════════════
   const handleDelete = async () => {
     if (!confirmDelete) return;
@@ -112,7 +115,7 @@ function ItemsPage() {
   };
 
   // ═══════════════════════════════════════════════
-  // 5. إعادة تفعيل صنف معطّل
+  // 5. إعادة تفعيل
   // ═══════════════════════════════════════════════
   const handleReactivate = async (item) => {
     const result = await reactivateItem(item.id);
@@ -131,15 +134,23 @@ function ItemsPage() {
   );
 
   // ═══════════════════════════════════════════════
-  // 7. أعمدة الجدول
+  // 7. أعمدة الجدول (بدون تكرار key)
   // ═══════════════════════════════════════════════
   const columns = [
     {
       key: 'tradeName',
-      label: 'الاسم التجاري',
+      label: 'الصنف',
       render: (row) => (
         <div>
-          <p className="font-medium text-neutral-900">{row.tradeName}</p>
+          <div className="flex items-center gap-2 flex-wrap">
+            <p className="font-medium text-neutral-900">{row.tradeName}</p>
+            {/* ✅ #6: شارة عدم التوفر */}
+            {row.isAvailable === false && (
+              <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-danger-100 text-danger-800">
+                غير متاح
+              </span>
+            )}
+          </div>
           <p className="text-xs text-neutral-500">{row.scientificName}</p>
         </div>
       ),
@@ -197,21 +208,34 @@ function ItemsPage() {
       key: 'actions',
       label: 'إجراءات',
       align: 'center',
-      width: '120px',
+      width: '180px',
       render: (row) => (
         <div className="flex items-center justify-center gap-1">
-          <Button variant="ghost" size="sm" icon={Pencil} onClick={() => openEditForm(row)} title="تعديل">{''}</Button>
+          <Button variant="ghost" size="sm" icon={Eye} onClick={() => navigate(`/inventory/items/${row.id}`)} title="عرض">
+            {''}
+          </Button>
+          {/* ✅ #5: حركة الصنف */}
+          <Button
+            variant="ghost"
+            size="sm"
+            icon={History}
+            onClick={() => navigate(`/reports/item-movement/${row.id}`)}
+            title="حركة الصنف (تتبع batch)"
+            className="text-info-600 hover:bg-info-50"
+          >
+            {''}
+          </Button>
+          <Button variant="ghost" size="sm" icon={Pencil} onClick={() => openEditForm(row)} title="تعديل">
+            {''}
+          </Button>
           {isAdmin && row.isActive && (
-            <Button variant="ghost" size="sm" icon={Trash2} onClick={() => setConfirmDelete(row)} title="تعطيل" className="text-danger-600 hover:bg-danger-50">{''}</Button>
-          )}
-          {isAdmin && !row.isActive && (
             <Button
               variant="ghost"
               size="sm"
-              icon={Power}
-              onClick={() => handleReactivate(row)}
-              title="إعادة تفعيل"
-              className="text-success-600 hover:bg-success-50"
+              icon={Trash2}
+              onClick={() => setConfirmDelete(row)}
+              title="تعطيل"
+              className="text-danger-600 hover:bg-danger-50"
             >
               {''}
             </Button>
@@ -243,8 +267,8 @@ function ItemsPage() {
       {/* الفلاتر */}
       <Card noPadding>
         <div className="p-4 space-y-3">
-          <div className="flex flex-col sm:flex-row gap-3">
-            <div className="flex-1">
+          <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+            <div className="flex-1 min-w-[200px]">
               <div className="relative">
                 <div className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none">
                   <Search size={18} />
@@ -269,6 +293,22 @@ function ItemsPage() {
               <option value="active">نشط</option>
               <option value="inactive">معطّل</option>
             </select>
+            {/* ✅ #6: فلتر المتاحة فقط */}
+            <label className="flex items-center gap-2 cursor-pointer px-3 py-2 rounded-md border border-neutral-300 bg-white hover:bg-neutral-50">
+              <input
+                type="checkbox"
+                checked={filterAvailable}
+                onChange={(e) => {
+                  setFilterAvailable(e.target.checked);
+                  setPage(1);
+                }}
+                className="w-4 h-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
+              />
+              <span className="text-sm text-neutral-700 flex items-center gap-1.5 whitespace-nowrap">
+                <PackageCheck size={14} className="text-success-600" />
+                المتاحة فقط
+              </span>
+            </label>
           </div>
           <label className="flex items-center gap-2 cursor-pointer w-fit">
             <input
@@ -284,6 +324,14 @@ function ItemsPage() {
           </label>
         </div>
       </Card>
+
+      {/* Error */}
+      {error && (
+        <div className="bg-danger-50 border border-danger-200 rounded-lg p-3 flex items-center justify-between text-sm">
+          <span className="text-danger-800">{error}</span>
+          <Button variant="ghost" size="sm" onClick={() => { resetError?.(); }}>مسح</Button>
+        </div>
+      )}
 
       {/* الجدول */}
       <Card noPadding>
@@ -309,7 +357,7 @@ function ItemsPage() {
         </div>
       </Card>
 
-      {/* ✅ Modal: إنشاء/تعديل الصنف */}
+      {/* Modal: إنشاء/تعديل */}
       <Modal
         isOpen={isFormOpen}
         onClose={closeForm}

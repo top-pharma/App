@@ -23,6 +23,8 @@ import Item from '../models/Item.js';
 import Supplier from '../models/Supplier.js';
 import Customer from '../models/Customer.js';
 import Stock from '../models/Stock.js';
+import StockAdjustment from '../models/StockAdjustment.js';  // ✅ #2
+import Stocktake from '../models/Stocktake.js';              // ✅ #2
 import Invoice from '../models/Invoice.js';
 import CustomerReturn from '../models/CustomerReturn.js';
 import SupplierReturn from '../models/SupplierReturn.js';
@@ -47,6 +49,8 @@ const MODELS = [
   { name: 'customers', Model: Customer },
   { name: 'purchaseReceipts', Model: PurchaseReceipt },
   { name: 'stocks', Model: Stock },
+    { name: 'stockAdjustments', Model: StockAdjustment },  // ✅ #2
+  { name: 'stocktakes', Model: Stocktake },              // ✅ #2
   { name: 'invoices', Model: Invoice },
   { name: 'customerReturns', Model: CustomerReturn },
   { name: 'supplierReturns', Model: SupplierReturn },

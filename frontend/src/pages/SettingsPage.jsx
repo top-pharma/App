@@ -236,6 +236,21 @@ export default function SettingsPage() {
             dir="ltr"
           />
           <Input
+            label="الوصف / العنوان الفرعي"
+            value={settings.company?.subtitle || ''}
+            onChange={(e) => setField('company', 'subtitle', e.target.value)}
+            disabled={!canEdit}
+            help="يظهر أسفل اسم الشركة في الفاتورة"
+          />
+          <Input
+            label="مسار الشعار (Logo URL)"
+            value={settings.company?.logoUrl || ''}
+            onChange={(e) => setField('company', 'logoUrl', e.target.value)}
+            disabled={!canEdit}
+            dir="ltr"
+            help="/logo.png أو رابط خارجي"
+          />
+          <Input
             label="الهاتف"
             value={settings.company?.phone || ''}
             onChange={(e) => setField('company', 'phone', e.target.value)}
@@ -392,7 +407,7 @@ export default function SettingsPage() {
       </Card>
 
       {/* 4. المالية */}
-            {/* 4. المالية */}
+      {/* 4. المالية */}
       <Card title="إعدادات المالية" icon={Wallet} actions={saveBtn('finance')}>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <Input

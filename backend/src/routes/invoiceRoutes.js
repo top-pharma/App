@@ -25,6 +25,7 @@ import {
   updateInvoice,
   cancelInvoice,
   registerPayment,
+  getInstallmentsDue,
 } from '../controllers/invoiceController.js';
 
 import { requireAuth } from '../middlewares/authMiddleware.js';
@@ -86,6 +87,16 @@ router.get(
   scopeSalesRepToOwnCustomers,
   scopePharmacyToOwnData,
   getInvoice
+);
+
+// ✅ #3: الأقساط المستحقة لفاتورة محددة
+router.get(
+  '/:id/installments-due',
+  requirePermissions('invoices.view'),
+  validateParams(invoiceIdParamsSchema),
+  scopeSalesRepToOwnCustomers,
+  scopePharmacyToOwnData,
+  getInstallmentsDue
 );
 
 // ============================================================

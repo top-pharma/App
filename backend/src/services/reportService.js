@@ -274,6 +274,106 @@ export function partyName(doc, field = 'name') {
  * ✅ 🅲: حُذف CHECK_STATUS_LABELS + CHECK_TYPE_LABELS.
  */
 
+/* ─────────────────────────────────────────────────────────────
+ * ✅ #1 + #5: دوال مساعدة للتقارير الجديدة
+ * ───────────────────────────────────────────────────────────── */
+
+/**
+ * ✅ #1: تنسيق قائمة الأسعار (Price List).
+ * @param {Array} items
+ * @returns {Array<{id, tradeName, scientificName, category, categoryLabel,
+ *                  units, basePrice, packagingPrice, smallestPrice,
+ *                  barcode, isActive}>}
+ */
+export function formatPriceListRows(items) {
+  return items.map((item) => ({
+    id: item._id,
+    tradeName: item.tradeName || '—',
+    scientificName: item.scientificName || '',
+    tradeNameEn: item.tradeNameEn || '',
+    category: item.category || 'other',
+    categoryLabel: ITEM_CATEGORY_LABELS[item.category] || item.category || '—',
+    manufacturer: item.manufacturer || '',
+    originCountry: item.originCountry || '',
+    registrationNumber: item.registrationNumber || '',
+    dosageForm: item.dosageForm || '',
+    strength: item.strength || '',
+    barcode: item.barcode || '',
+    units: item.units || {},
+    basePrice: round2(item.units?.base?.price || 0),
+    baseCost: round2(item.units?.base?.cost || 0),
+    packagingPrice: round2(item.units?.packaging?.price || 0),
+    packagingName: item.units?.packaging?.name || '',
+    packagingContains: item.units?.packaging?.contains || 1,
+    smallestPrice: round2(item.units?.smallest?.price || 0),
+    smallestName: item.units?.smallest?.name || '',
+    isActive: Boolean(item.isActive),
+  }));
+}
+
+/**
+ * ✅ #5: تنسيق سطر حركة صنف.
+ * @param {Object} movement — كيان حركة (Invoice / PurchaseReceipt / Adjustment)
+ * @returns {Object}
+ */
+export function formatItemMovementRow(movement) {
+  return {
+    date: movement.date,
+    dateLabel: formatDate(movement.date),
+    type: movement.type,       // 'in' | 'out' | 'adjustment'
+    typeLabel: movement.type === 'in' ? 'دخول' : movement.type === 'out' ? 'خروج' : 'تسوية',
+    referenceNumber: movement.referenceNumber || '',
+    referenceType: movement.referenceType || '',
+    batch: movement.batch || '',
+    quantity: round2(movement.quantity),
+    quantityLabel: `${movement.type === 'in' ? '+' : movement.type === 'out' ? '-' : ''}${round2(movement.quantity)}`,
+    unitCost: round2(movement.unitCost || 0),
+    unitPrice: round2(movement.unitPrice || 0),
+    counterparty: movement.counterparty || '', // اسم الصيدلية/المورد
+    counterpartyType: movement.counterpartyType || '', // 'pharmacy' | 'supplier'
+    user: movement.user || '',
+    notes: movement.notes || '',
+  };
+}
+
+/**
+ * ✅ #5: تجميع حركات صنف حسب batch.
+ * @param {Array} movements
+ * @returns {Array}
+ */
+export function groupItemMovementsByBatch(movements) {
+  const map = new Map();
+  for (const m of movements) {
+    const key = m.batch || '—';
+    if (!map.has(key)) {
+      map.set(key, {
+        batch: key,
+        movements: [],
+        totalIn: 0,
+        totalOut: 0,
+        net: 0,
+      });
+    }
+    const entry = map.get(key);
+    entry.movements.push(m);
+    if (m.type === 'in') entry.totalIn += m.quantity;
+    else if (m.type === 'out') entry.totalOut += m.quantity;
+    entry.net = entry.totalIn - entry.totalOut;
+  }
+  return Array.from(map.values()).sort((a, b) => b.movements.length - a.movements.length);
+}
+
+/**
+ * ✅ #1: تسميات تصنيفات الأصناف (مشتركة).
+ */
+export const ITEM_CATEGORY_LABELS = Object.freeze({
+  medicine: 'أدوية',
+  cosmetics: 'مستحضرات تجميل',
+  supplements: 'مكملات غذائية',
+  medical_supplies: 'مستلزمات طبية',
+  other: 'أخرى',
+});
+
 export default {
   round2,
   startOfDay,
@@ -288,8 +388,8 @@ export default {
   ACCOUNT_TYPE_LABELS,
   ENTRY_TYPE_LABELS,
   INVOICE_STATUS_LABELS,
-  // ⚠️ 🅲: CHECK_STATUS_LABELS — محذوف
-  // ⚠️ 🅲: CHECK_TYPE_LABELS — محذوف
+
+  
   PAYMENT_TYPE_LABELS,
   buildScope,
   isValidObjectId,
@@ -298,4 +398,8 @@ export default {
   paginationMeta,
   orDash,
   partyName,
+  formatPriceListRows,
+  formatItemMovementRow,
+  groupItemMovementsByBatch,
+  ITEM_CATEGORY_LABELS,
 };

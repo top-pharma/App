@@ -1,12 +1,17 @@
 /**
  * @file InvoicePrint.jsx
- * @description قالب طباعة الفاتورة (A4) — نسخة 4 (2026-11-16).
+ * @description قالب طباعة الفاتورة (A4) — نسخة 6 (2026-11-22).
+ *
+ * ✅ v10.14 (2026-11-22):
+ * - إضافة QR Code (Bankak) في الـ footer — للدفع عبر تطبيق بنكك.
+ * - المسار: /icons/bankak_qr.png (public/) — مختبر ويعمل.
+ * - يظهر في المعاينة + الطباعة بنفس التخطيط (footer عمودين).
+ *
+ * ✅ v10.13 (2026-11-18) — Hotfix 0.3:
+ * - إصلاح Footer في وسط A4 (flex mt-auto).
  *
  * ✅ v10.12 (2026-11-16):
- * - جلب CashTransaction (referenceType='invoice', referenceId=invoice.id).
- * - حساب cashPaid + bankPaid.
- * - عرض "مستلم نقداً" + "مستلم بالبنك" — بدل paidAmount + 0.00.
- * - fallback: إذا لم تُجلب — يعرض paidAmount كما هو.
+ * - جلب CashTransaction لحساب cashPaid + bankPaid.
  */
 
 import { useRef, useEffect, useState } from 'react';
@@ -15,7 +20,8 @@ import Button from '../UI/Button.jsx';
 import { formatCurrency, formatDate } from '../../utils/formatters.js';
 import * as cashTransactionsAPI from '../../api/cashTransactionsAPI.js';
 
-const COMPANY_NAME = 'شركة توب فارمة التجارية لتوزيع الأدوية';
+const COMPANY_NAME = 'شركة توب فارما التجارية لتوزيع الأدوية';
+const QR_IMAGE_PATH = '/icons/bankak_qr.png';
 
 function InvoicePrint({ invoice, company, onClose }) {
   const [payments, setPayments] = useState([]);
@@ -79,6 +85,11 @@ function InvoicePrint({ invoice, company, onClose }) {
       ? logoUrl
       : `${window.location.origin}${logoUrl}`;
 
+    // ✅ v10.14: QR Code — absolute URL للطباعة
+    const qrUrl = QR_IMAGE_PATH.startsWith('http')
+      ? QR_IMAGE_PATH
+      : `${window.location.origin}${QR_IMAGE_PATH}`;
+
     const itemsRows = (invoice.items || []).map((item, idx) => `
       <tr>
         <td style="border:1px solid #000;padding:3px 4px;text-align:center;">${idx + 1}</td>
@@ -132,7 +143,8 @@ function InvoicePrint({ invoice, company, onClose }) {
               z-index: 1;
               display: flex;
               flex-direction: column;
-              height: 100%;
+              flex: 1;
+              min-height: 0;
             }
             .header {
               display: flex;
@@ -165,19 +177,45 @@ function InvoicePrint({ invoice, company, onClose }) {
             .totals-row:last-child { border-bottom: none; }
             .totals-label { width: 50%; padding: 3px 4px; border-left: 1px solid #000; background: #f3f4f6; font-weight: 700; text-align: center; }
             .totals-value { width: 50%; padding: 3px 4px; text-align: center; }
+            /* ✅ v10.14: footer أصبح عمودين (QR + معلومات) */
             .footer {
-              position: absolute;
-              bottom: 0;
-              left: 0;
-              right: 0;
+              margin-top: auto;
               border-top: 1px solid #000;
               padding-top: 4px;
+            }
+            .footer-row {
+              display: flex;
+              align-items: center;
+              justify-content: space-between;
+              gap: 8px;
+            }
+            .qr-block {
+              display: flex;
+              align-items: center;
+              gap: 6px;
+              flex-shrink: 0;
+            }
+            .qr-img {
+              width: 60px;
+              height: 60px;
+              object-fit: contain;
+            }
+            .qr-text {
+              font-size: 7px;
+              line-height: 1.3;
+              text-align: right;
+            }
+            .qr-title { font-weight: 700; font-size: 8px; color: #000; }
+            .qr-sub { color: #666; }
+            .qr-inv { color: #888; font-family: monospace; margin-top: 2px; font-size: 7px; }
+            .footer-info {
               text-align: center;
               font-size: 8px;
+              flex: 1;
               color: #333;
-              line-height: 1.5;
+              line-height: 1.4;
             }
-            .footer .company-name { font-size: 10px; font-weight: 700; color: #000; margin-bottom: 1px; }
+            .footer-info .company-name { font-size: 10px; font-weight: 700; color: #000; margin-bottom: 1px; }
           </style>
         </head>
         <body>
@@ -238,6 +276,42 @@ function InvoicePrint({ invoice, company, onClose }) {
                 </tbody>
               </table>
 
+              ${invoice.paymentType === 'installments' && Array.isArray(invoice.installments) && invoice.installments.length > 0 ? `
+                <div style="border:1px solid #000;margin-bottom:6px;font-size:9px;">
+                  <div style="background:#f3f4f6;padding:3px 5px;font-weight:700;border-bottom:1px solid #000;text-align:center;">
+                    جدول الأقساط — إجمالي: ${invoice.totalInstallments} قسط
+                  </div>
+                  <table style="width:100%;border-collapse:collapse;">
+                    <thead>
+                      <tr style="background:#f9fafb;">
+                        <th style="border:1px solid #000;padding:2px 4px;text-align:center;width:30px;">#</th>
+                        <th style="border:1px solid #000;padding:2px 4px;text-align:center;">تاريخ الاستحقاق</th>
+                        <th style="border:1px solid #000;padding:2px 4px;text-align:center;">المبلغ</th>
+                        <th style="border:1px solid #000;padding:2px 4px;text-align:center;">المدفوع</th>
+                        <th style="border:1px solid #000;padding:2px 4px;text-align:center;">المتبقي</th>
+                        <th style="border:1px solid #000;padding:2px 4px;text-align:center;">الحالة</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      ${invoice.installments.map((inst) => `
+                        <tr>
+                          <td style="border:1px solid #000;padding:2px 4px;text-align:center;">${inst.index}</td>
+                          <td style="border:1px solid #000;padding:2px 4px;text-align:center;">${formatDate(inst.dueDate)}</td>
+                          <td style="border:1px solid #000;padding:2px 4px;text-align:center;">${formatCurrency(inst.amount, false)}</td>
+                          <td style="border:1px solid #000;padding:2px 4px;text-align:center;">${formatCurrency(inst.paidAmount || 0, false)}</td>
+                          <td style="border:1px solid #000;padding:2px 4px;text-align:center;font-weight:700;">${formatCurrency((inst.amount || 0) - (inst.paidAmount || 0), false)}</td>
+                          <td style="border:1px solid #000;padding:2px 4px;text-align:center;">${
+                            inst.status === 'paid' ? '✓ مدفوع' :
+                            inst.status === 'partial' ? '◐ جزئي' :
+                            new Date(inst.dueDate) < new Date() ? '✗ متأخر' : '○ معلق'
+                          }</td>
+                        </tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              ` : ''}
+
               <div class="bottom">
                 <div class="notes">
                   <div class="title">شروط:</div>
@@ -269,11 +343,24 @@ function InvoicePrint({ invoice, company, onClose }) {
                 </div>
               </div>
 
+              <!-- ✅ v10.14: Footer عمودين — QR + معلومات الشركة -->
               <div class="footer">
-                <div class="company-name">${company.name || COMPANY_NAME}</div>
-                <div>حساب الشركة (بنك): ${company.bankName || '—'} - ${company.bankAccount || '—'} باسم: ${company.bankAccountName || COMPANY_NAME}</div>
-                <div>للاتصال: ${company.phone || '—'} | البريد الإلكتروني: ${company.email || '—'}</div>
-                <div>${company.address || '—'}</div>
+                <div class="footer-row">
+                  <div class="qr-block">
+                    <img class="qr-img" src="${qrUrl}" alt="QR Bankak" onerror="this.style.display='none'" />
+                    <div class="qr-text">
+                      <div class="qr-title">امسح للدفع</div>
+                      <div class="qr-sub">عبر تطبيق بنكك</div>
+                      <div class="qr-inv">${invoice.invoiceNumber}</div>
+                    </div>
+                  </div>
+                  <div class="footer-info">
+                    <div class="company-name">${company.name || COMPANY_NAME}</div>
+                    <div>حساب الشركة (بنك): ${company.bankName || '—'} - ${company.bankAccount || '—'} باسم: ${company.bankAccountName || COMPANY_NAME}</div>
+                    <div>للاتصال: ${company.phone || '—'} | البريد الإلكتروني: ${company.email || '—'}</div>
+                    <div>${company.address || '—'}</div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
@@ -318,9 +405,9 @@ function InvoicePrint({ invoice, company, onClose }) {
         </div>
 
         <div
-          className="relative bg-white text-black w-full max-w-[210mm] shadow-xl p-6"
+          className="relative bg-white text-black w-full max-w-[210mm] shadow-xl p-6 flex flex-col"
           dir="rtl"
-          style={{ minHeight: 'auto' }}
+          style={{ minHeight: '297mm' }}
         >
           <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-0">
             <img
@@ -332,7 +419,7 @@ function InvoicePrint({ invoice, company, onClose }) {
             />
           </div>
 
-          <div className="relative z-10 flex flex-col">
+          <div className="relative z-10 flex flex-col flex-1">
             <div className="flex justify-between items-center border-b-2 border-black pb-2 mb-3 gap-2">
               <div className="w-20 h-14 flex items-center justify-center">
                 <img
@@ -407,11 +494,57 @@ function InvoicePrint({ invoice, company, onClose }) {
               </tbody>
             </table>
 
+            {invoice.paymentType === 'installments' && Array.isArray(invoice.installments) && invoice.installments.length > 0 && (
+              <div className="border border-black rounded mb-3">
+                <div className="bg-neutral-100 p-1.5 border-b border-black text-xs font-bold text-center">
+                  جدول الأقساط — {invoice.totalInstallments} قسط
+                </div>
+                <table className="w-full text-xs border-collapse">
+                  <thead>
+                    <tr className="bg-neutral-50">
+                      <th className="border border-black p-1 text-center w-8">#</th>
+                      <th className="border border-black p-1 text-center">تاريخ الاستحقاق</th>
+                      <th className="border border-black p-1 text-center">المبلغ</th>
+                      <th className="border border-black p-1 text-center">المدفوع</th>
+                      <th className="border border-black p-1 text-center">المتبقي</th>
+                      <th className="border border-black p-1 text-center">الحالة</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {invoice.installments.map((inst) => {
+                      const isOverdue = inst.status !== 'paid' && new Date(inst.dueDate) < new Date();
+                      return (
+                        <tr key={inst.index} className={isOverdue ? 'bg-danger-50' : ''}>
+                          <td className="border border-black p-1 text-center font-bold">{inst.index}</td>
+                          <td className="border border-black p-1 text-center">{formatDate(inst.dueDate)}</td>
+                          <td className="border border-black p-1 text-center numeric">{formatCurrency(inst.amount, false)}</td>
+                          <td className="border border-black p-1 text-center numeric text-success-700">{formatCurrency(inst.paidAmount || 0, false)}</td>
+                          <td className="border border-black p-1 text-center numeric font-bold text-danger-700">
+                            {formatCurrency((inst.amount || 0) - (inst.paidAmount || 0), false)}
+                          </td>
+                          <td className="border border-black p-1 text-center">
+                            {inst.status === 'paid' ? '✓ مدفوع' :
+                             inst.status === 'partial' ? '◐ جزئي' :
+                             isOverdue ? '✗ متأخر' : '○ معلق'}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
             <div className="flex justify-between items-start gap-3 mb-3">
               <div className="flex-1 text-xs space-y-1">
                 <p className="font-bold">شروط:</p>
                 <p className="text-[10px]">لا تُقبل رد البضاعة بعد أسبوع من تاريخ استلام الفاتورة.</p>
                 <p className="text-[10px]">أي تحويل لحساب غير حساب الشركة غير معتمد.</p>
+                {invoice.notes && (
+                  <p className="text-[10px] text-neutral-600 mt-1">
+                    <strong>ملاحظات:</strong> {invoice.notes}
+                  </p>
+                )}
               </div>
               <div className="w-64 border border-black text-xs">
                 <div className="flex border-b border-black">
@@ -424,11 +557,11 @@ function InvoicePrint({ invoice, company, onClose }) {
                 </div>
                 <div className="flex border-b border-black">
                   <div className="w-1/2 p-1 border-l border-black font-bold bg-neutral-100 text-center">مستلم نقداً</div>
-                  <div className="w-1/2 p-1 text-center">{formatCurrency(cashPaid, false)}</div>  {/* ✅ v10.12 */}
+                  <div className="w-1/2 p-1 text-center">{formatCurrency(cashPaid, false)}</div>
                 </div>
                 <div className="flex border-b border-black">
                   <div className="w-1/2 p-1 border-l border-black font-bold bg-neutral-100 text-center">مستلم بالبنك</div>
-                  <div className="w-1/2 p-1 text-center">{formatCurrency(bankPaid, false)}</div>  {/* ✅ v10.12 */}
+                  <div className="w-1/2 p-1 text-center">{formatCurrency(bankPaid, false)}</div>
                 </div>
                 <div className="flex">
                   <div className="w-1/2 p-1 border-l border-black font-bold bg-neutral-100 text-center">آجل الفاتورة</div>
@@ -437,11 +570,32 @@ function InvoicePrint({ invoice, company, onClose }) {
               </div>
             </div>
 
-            <div className="border-t border-black pt-2 mt-auto text-center text-[10px] text-neutral-700">
-              <p className="font-bold text-xs">{company.name || COMPANY_NAME}</p>
-              <p>حساب الشركة (بنك): {company.bankName || '—'} - {company.bankAccount || '—'} باسم: {company.bankAccountName || COMPANY_NAME}</p>
-              <p>للاتصال: {company.phone || '—'} | البريد الإلكتروني: {company.email || '—'}</p>
-              <p>{company.address || '—'}</p>
+            {/* ✅ v10.14: Footer عمودين — QR + معلومات الشركة */}
+            <div className="border-t border-black pt-2 mt-auto">
+              <div className="flex items-center justify-between gap-3">
+                {/* QR Block */}
+                <div className="flex items-center gap-2 flex-shrink-0">
+                  <img
+                    src={QR_IMAGE_PATH}
+                    alt="QR للدفع عبر بنكك"
+                    className="w-16 h-16 object-contain"
+                    onError={(e) => { e.target.style.display = 'none'; }}
+                  />
+                  <div className="text-[9px] leading-tight">
+                    <p className="font-bold text-neutral-900">امسح للدفع</p>
+                    <p className="text-neutral-600">عبر تطبيق بنكك</p>
+                    <p className="text-neutral-500 font-mono mt-1 text-[8px]">{invoice.invoiceNumber}</p>
+                  </div>
+                </div>
+
+                {/* Company Info */}
+                <div className="text-center text-[10px] text-neutral-700 flex-1">
+                  <p className="font-bold text-xs">{company.name || COMPANY_NAME}</p>
+                  <p>حساب الشركة (بنك): {company.bankName || '—'} - {company.bankAccount || '—'} باسم: {company.bankAccountName || COMPANY_NAME}</p>
+                  <p>للاتصال: {company.phone || '—'} | البريد الإلكتروني: {company.email || '—'}</p>
+                  <p>{company.address || '—'}</p>
+                </div>
+              </div>
             </div>
           </div>
         </div>

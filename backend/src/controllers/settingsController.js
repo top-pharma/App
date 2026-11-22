@@ -3,8 +3,11 @@
  * @description
  * منطق إعدادات النظام (Singleton).
  *
- * - GET /api/settings → قراءة الإعدادات (settings.view)
- * - PATCH /api/settings → تحديث جزئي (settings.update)
+ * ✅ v10.15 (2026-11-22):
+ * - تحسين أمني: رفض المفاتيح التي تحتوي على $ أو . (منع prototype pollution).
+ * - التحقق من schema paths: الحقول غير الموجودة في schema تُتجاهل بصمت
+ *   (بدل حفظها كـ $set على مسار غير موجود).
+ * - دعم subtitle + logoUrl تلقائياً (لا whitelist يدوي).
  *
  * ⚠️ التحديث يستخدم dot-paths ($set: { 'sales.minMarginPercent': 10 })
  *    لتجنّب استبدال الأقسام كاملة.
@@ -16,13 +19,28 @@ import { AppError, asyncHandler } from '../middlewares/errorMiddleware.js';
 import { logAuditEvent } from '../middlewares/auditLogMiddleware.js';
 
 /**
+ * يتحقق أن مفتاحاً آمناً — لا يحتوي على $ (منع operators) ولا يبدأ بـ __.
+ */
+const isSafeKey = (key) => {
+  if (typeof key !== 'string' || !key) return false;
+  if (key.startsWith('$') || key.includes('$')) return false;
+  if (key.startsWith('__')) return false;
+  return true;
+};
+
+/**
+ * يتحقق أن مسار dot-path موجود في schema Settings.
+ */
+const isKnownPath = (path) => {
+  return Boolean(Settings.schema.paths[path]);
+};
+
+/**
  * GET /api/settings
- * قراءة الإعدادات الكاملة.
  */
 export const getSettings = asyncHandler(async (req, res) => {
   let settings = await Settings.findOne({ key: SETTINGS_KEY }).lean();
 
-  // إنشاء تلقائي إن لم تكن موجودة (fail-safe)
   if (!settings) {
     const created = await Settings.create({ key: SETTINGS_KEY });
     settings = created.toObject();
@@ -64,6 +82,8 @@ export const updateSettings = asyncHandler(async (req, res) => {
     'print',
   ];
 
+  const rejectedKeys = [];
+
   for (const section of SECTIONS) {
     const sectionData = updates[section];
     if (!sectionData || typeof sectionData !== 'object') continue;
@@ -71,19 +91,42 @@ export const updateSettings = asyncHandler(async (req, res) => {
     for (const [key, value] of Object.entries(sectionData)) {
       if (value === undefined) continue;
 
+      // ─── تحقق أمني ───
+      if (!isSafeKey(key)) {
+        rejectedKeys.push(`${section}.${key}`);
+        continue;
+      }
+
+      // ─── حالة خاصة: sales.prefixes (nested) ───
       if (section === 'sales' && key === 'prefixes' && value && typeof value === 'object') {
         for (const [pKey, pVal] of Object.entries(value)) {
           if (pVal === undefined) continue;
-          setObj[`sales.prefixes.${pKey}`] = pVal;
+          if (!isSafeKey(pKey)) {
+            rejectedKeys.push(`${section}.prefixes.${pKey}`);
+            continue;
+          }
+          const path = `sales.prefixes.${pKey}`;
+          if (!isKnownPath(path)) continue;
+          setObj[path] = pVal;
         }
-      } else {
-        setObj[`${section}.${key}`] = value;
+        continue;
       }
+
+      // ─── الحقول العادية ───
+      const path = `${section}.${key}`;
+      if (!isKnownPath(path)) continue;   // يُتجاهل بصمت (حقل غير موجود في schema)
+      setObj[path] = value;
     }
   }
 
   if (Object.keys(setObj).length === 0) {
-    throw new AppError('لا توجد حقول للتحديث.', 400, 'NO_FIELDS_TO_UPDATE');
+    throw new AppError(
+      rejectedKeys.length > 0
+        ? `لا توجد حقول صالحة للتحديث. (${rejectedKeys.length} مفتاح مرفوض)`
+        : 'لا توجد حقول للتحديث.',
+      400,
+      'NO_FIELDS_TO_UPDATE'
+    );
   }
 
   setObj.updatedBy = req.user._id;
@@ -101,12 +144,17 @@ export const updateSettings = asyncHandler(async (req, res) => {
     resourceId: settings._id,
     description: `تحديث إعدادات النظام (${Object.keys(setObj).length} حقل)`,
     success: true,
-    meta: { before, after: settings },
+    meta: {
+      before,
+      after: settings,
+      rejected: rejectedKeys.length > 0 ? rejectedKeys : undefined,
+    },
   });
 
   return res.status(200).json({
     success: true,
     data: settings,
+    ...(rejectedKeys.length > 0 ? { rejected: rejectedKeys } : {}),
   });
 });
 

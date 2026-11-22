@@ -3,17 +3,17 @@
  * @description
  * مجدول المهام الخلفية (Cron Jobs).
  *
- * ✅ 🅲 (2026-11-08):
- * - حُذف checkDueAlert (Check أُلغي).
- *
- * ✅ v10.0 (2026-11-12):
- * - سجل أوضح — تم تضمين autoBackup صراحةً.
+ * ✅ v10.21 (2026-11-21):
+ * - إضافة installmentDueAlert (09:00) — #3.
+ * - توحيد نمط التسجيل (safeJob).
+ * - إصلاح: startInstallmentDueAlertJob كان مُستورداً لكن غير مُستدعى.
  */
 
 import cron from 'node-cron';
 import runExpiryAlert from './expiryAlert.js';
 import runReorderAlert from './reorderAlert.js';
 import runInvoiceDueAlert from './invoiceDueAlert.js';
+import { startInstallmentDueAlertJob, runInstallmentDueAlert } from './installmentDueAlert.js';
 import { startAutoBackupJob, runAutoBackup } from './autoBackup.js';
 import logger from '../utils/logger.js';
 
@@ -29,21 +29,21 @@ const safeJob = (jobFn, jobName) => async () => {
 };
 
 export const startJobs = () => {
-  // ─── Phase 1: expiryAlert ───
+  // ─── Phase 1: expiryAlert (08:00) ───
   cron.schedule(
     '0 8 * * *',
     safeJob(runExpiryAlert, 'expiryAlert'),
     { timezone: 'Africa/Khartoum' }
   );
 
-  // ─── Phase 1: reorderAlert ───
+  // ─── Phase 1: reorderAlert (08:00) ───
   cron.schedule(
     '0 8 * * *',
     safeJob(runReorderAlert, 'reorderAlert'),
     { timezone: 'Africa/Khartoum' }
   );
 
-  // ─── Phase 2: invoiceDueAlert ───
+  // ─── Phase 2: invoiceDueAlert (08:00) ───
   cron.schedule(
     '0 8 * * *',
     safeJob(runInvoiceDueAlert, 'invoiceDueAlert'),
@@ -53,8 +53,13 @@ export const startJobs = () => {
   // ─── Phase 5.5: autoBackup (02:00) ───
   startAutoBackupJob();
 
+  // ─── ✅ #3: installmentDueAlert (09:00) ───
+  startInstallmentDueAlertJob();
+
   logger.info(
-    '[jobs] ⏰ 4 مهام مجدولة: expiryAlert + reorderAlert + invoiceDueAlert (08:00) + autoBackup (02:00) — Africa/Khartoum'
+    '[jobs] ⏰ 5 مهام مجدولة: ' +
+    'expiryAlert + reorderAlert + invoiceDueAlert (08:00) + ' +
+    'installmentDueAlert (09:00) + autoBackup (02:00) — Africa/Khartoum'
   );
 };
 
@@ -63,6 +68,7 @@ export const runAllJobsManually = async () => {
     expiryAlert: null,
     reorderAlert: null,
     invoiceDueAlert: null,
+    installmentDueAlert: null,   // ✅ #3
     autoBackup: null,
     errors: [],
   };
@@ -71,6 +77,7 @@ export const runAllJobsManually = async () => {
     { name: 'expiryAlert', fn: runExpiryAlert },
     { name: 'reorderAlert', fn: runReorderAlert },
     { name: 'invoiceDueAlert', fn: runInvoiceDueAlert },
+    { name: 'installmentDueAlert', fn: runInstallmentDueAlert },   // ✅ #3
     { name: 'autoBackup', fn: runAutoBackup },
   ];
 

@@ -51,6 +51,19 @@ const purchaseItemSchema = new Schema(
     unitPrice: { type: Number, default: 0, min: 0 },
     total: { type: Number, required: true, min: 0 },
     location: { type: String, trim: true, default: '' },
+
+    // ✅ #4: البونص
+    bonusQuantity: {
+      type: Number,
+      default: 0,
+      min: 0,
+    },
+    bonusPolicy: {
+      type: String,
+      trim: true,
+      default: '',
+      maxlength: [100, 'سياسة البونص طويلة جداً.'],
+    },
   },
   { _id: false }
 );
@@ -143,6 +156,9 @@ const purchaseReceiptSchema = new Schema(
      * المجموع الفرعي.
      */
     subtotal: { type: Number, default: 0, min: 0 },
+
+        // ✅ #4: إجمالي البونص (بالكمية)
+    bonusTotal: { type: Number, default: 0, min: 0 },
 
     /**
      * خصم المورّد (إن وُجد).
@@ -252,8 +268,26 @@ purchaseReceiptSchema.pre('save', function preSave(next) {
   const total = this.total || 0;
   const paid = this.paidAmount || 0;
   this.remainingAmount = Math.max(0, total - paid);
+
+  // ✅ #4: إجمالي البونص
+  this.bonusTotal = Math.round(
+    (this.items || []).reduce((s, it) => s + (Number(it.bonusQuantity) || 0), 0) * 100
+  ) / 100;
+
   next();
 });
+
+// ✅ #4: Virtual — الكمية الإجمالية المستلمة (qty + bonus)
+purchaseReceiptSchema.virtual('totalReceivedQuantity').get(function () {
+  if (!Array.isArray(this.items)) return 0;
+  return Math.round(
+    this.items.reduce((s, it) => s + (Number(it.quantity) || 0) + (Number(it.bonusQuantity) || 0), 0) * 100
+  ) / 100;
+});
+
+// تفعيل virtuals
+purchaseReceiptSchema.set('toJSON', { virtuals: true });
+purchaseReceiptSchema.set('toObject', { virtuals: true });
 
 export const PurchaseReceipt = model('PurchaseReceipt', purchaseReceiptSchema);
 

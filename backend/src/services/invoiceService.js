@@ -3,35 +3,27 @@
  * @description
  * منطق الفواتير (Invoice) — نقدي / آجل / أقساط.
  *
- * Phase 2: إنشاء، اعتماد، دفع، إلغاء، عمولة، FEFO.
- * Phase 2.5: مسودات (draft)، تقييد أسعار، إصلاح double-deduction.
- * Phase 3: ربط بصندوق نقدي (cashFundId)، قيود محاسبية تلقائية، COGS.
- * Phase A (2026-11-07): إصلاح 7 تناقضات (A1-A7).
- * Phase A.10 (2026-11-08): batch manual mode.
- *
- * ✅ v10.9 (2026-11-16):
- * - createCommissionForInvoice: إصلاح 8 أخطاء:
- *   1. baseCommission نص (وليس كائن) — baseRate رقم.
- *   2. tiers: minSales/maxSales/bonusRate (وليس minAmount/maxAmount/bonus).
- *   3. direction: 'credit' (وليس 'in').
- *   4. transactionNumber: مُولَّد تلقائياً (required).
- *   5. status: 'approved' (بدل 'pending').
- *   6. approvedBy/approvedAt: تُملأ.
- *   7. bonusRate: نسبة من subtotal (وليس مبلغ ثابت).
- *   8. invoice.commission: يُحدَّث فقط عند النجاح.
- *
- * المبادئ:
- *  - كل فاتورة نقدية/جزئية → CashTransaction + SALE_CASH + COGS.
- *  - كل فاتورة آجلة → SALE_CREDIT + تحديث Customer.currentBalance.
- *  - لا نخصم Stock إذا Invoice.deliveryNote موجود (Phase 2.5 — سيبقى حتى 🅱).
- *  - العمولة تُحسب عند الاعتماد فقط.
- *  - القيود immutable — الإلغاء يُنشئ قيوداً عكسية.
+ * ✅ v10.10 (2026-11-22) — Hotfixes:
+ * - createInvoice: إصلاح ReferenceError 'pharmacy is not defined'
+ *   بإضافة destructuring للحقول الأساسية (pharmacy, salesRep, warehouse,
+ *   items, discount, taxRate, notes).
+ * - finalizeInvoice: إصلاح ReferenceError بـ installmentsMode,
+ *   customInstallments, installmentsIntervalDays, firstDueDate.
+ * - إضافة import Settings (كان مستخدماً في validateCreditLimit
+ *   و validateMaxInvoiceValue بدون import).
+ * - إضافة helper محلي userHasPermission (كان مستخدماً بدون تعريف).
+ * - تقسيم importين في سطر واحد (Invoice + Customer).
  */
 
-import Invoice from '../models/Invoice.js';
+import Invoice, {
+  PAYMENT_TYPES,
+  INVOICE_STATUSES,
+  INSTALLMENT_STATUSES,
+} from '../models/Invoice.js';
 import Customer from '../models/Customer.js';
 import Commission from '../models/Commission.js';
 import SalesRepTransaction from '../models/SalesRepTransaction.js';
+import Settings from '../models/Settings.js';
 import cashService from './cashService.js';
 import accountingService from './accountingService.js';
 import priceValidationService from './priceValidationService.js';
@@ -44,8 +36,26 @@ import logger from '../utils/logger.js';
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
 /* ─────────────────────────────────────────────────────────────
- * 1) Helpers
+ * 0) Helpers (صلاحيات + حسابات)
  * ───────────────────────────────────────────────────────────── */
+
+/**
+ * ✅ Hotfix: userHasPermission — helper محلي.
+ * كان مستخدماً في validateCreditLimit/validateMaxInvoiceValue دون تعريف.
+ * يفحص req.rolePermissions (يُملأ من authMiddleware).
+ *
+ * @param {Object} req
+ * @param {string} permissionCode
+ * @returns {boolean}
+ */
+const userHasPermission = (req, permissionCode) => {
+  if (!req || !permissionCode) return false;
+  const perms = req.rolePermissions;
+  if (Array.isArray(perms)) return perms.includes(permissionCode);
+  // fallback: user.permissions إن وُجد
+  const userPerms = req.user?.permissions;
+  return Array.isArray(userPerms) && userPerms.includes(permissionCode);
+};
 
 /**
  * يُولّد رقم فاتورة فريد: INV-YYYYMM-000001
@@ -72,7 +82,7 @@ const generateInvoiceNumber = async () => {
 };
 
 /**
- * ✅ v10.9 — يُولّد رقم حركة مندوب فريد: SRT-YYYYMMDD-0001
+ * يُولّد رقم حركة مندوب فريد: SRT-YYYYMMDD-0001
  */
 const generateSalesRepTransactionNumber = async () => {
   const now = new Date();
@@ -124,7 +134,7 @@ const calculateIssuedCost = (issuedLots) => {
 };
 
 /**
- * A1 + Phase A.10: يصرف المخزون عبر bulkIssueStock ثم يبني invoice items الحقيقية.
+ * يصرف المخزون عبر bulkIssueStock ثم يبني invoice items الحقيقية.
  */
 const issueStockAndBuildItems = async ({ items, warehouseId, user }) => {
   const lines = items.map((it) => {
@@ -194,7 +204,7 @@ const issueStockAndBuildItems = async ({ items, warehouseId, user }) => {
 };
 
 /**
- * A2 fix: يُرجع الدفعات المصروفة عبر returnStock (× N).
+ * يُرجع الدفعات المصروفة عبر returnStock (× N).
  */
 const rollbackIssuedLots = async ({ issuedLots, warehouseId, user }) => {
   if (!Array.isArray(issuedLots) || issuedLots.length === 0) return;
@@ -215,23 +225,79 @@ const rollbackIssuedLots = async ({ issuedLots, warehouseId, user }) => {
 };
 
 /**
- * يتحقق من حد الائتمان للعميل.
+ * ✅ #8 — يتحقق من حد الائتمان (creditLimit).
  */
-const validateCreditLimit = async (customer, newTotal) => {
+const validateCreditLimit = async ({ customer, newTotal, overrideReason, req }) => {
   if (!customer.creditLimit || customer.creditLimit <= 0) return;
 
   const projected = round2((customer.currentBalance || 0) + newTotal);
-  if (projected > customer.creditLimit) {
+  if (projected <= customer.creditLimit) return;
+
+  const settings = await Settings.getSettings();
+  const enforcement = settings.sales?.creditLimitEnforcement || 'warn';
+
+  if (enforcement === 'block') {
     throw new AppError(
-      `تجاوز حد الائتمان. الحد: ${customer.creditLimit} SDG، المتوقع: ${projected} SDG`,
+      `تجاوز حد الائتمان. الحد: ${customer.creditLimit} SDG، المتوقع: ${projected} SDG. التجاوز ممنوع وفق إعدادات النظام.`,
       400,
       'CREDIT_LIMIT_EXCEEDED'
     );
   }
+
+  // warn mode
+  if (!userHasPermission(req, 'invoices.override_credit_limit')) {
+    throw new AppError(
+      `تجاوز حد الائتمان. الحد: ${customer.creditLimit} SDG، المتوقع: ${projected} SDG. تحتاج صلاحية "تجاوز حد الائتمان" للمتابعة.`,
+      403,
+      'CREDIT_LIMIT_EXCEEDED_NO_PERMISSION'
+    );
+  }
+
+  if (!overrideReason || overrideReason.trim().length < 10) {
+    throw new AppError(
+      `تجاوز حد الائتمان. الحد: ${customer.creditLimit} SDG، المتوقع: ${projected} SDG. يتطلب سبب تجاوز (10 أحرف على الأقل).`,
+      400,
+      'CREDIT_LIMIT_OVERRIDE_REASON_REQUIRED'
+    );
+  }
+
+  logger.warn(
+    `[invoiceService] تجاوز حد الائتمان — العميل: ${customer.name} (${customer.creditLimit} → ${projected}) — السبب: ${overrideReason}`
+  );
 };
 
 /**
- * A3 fix: يتحقق من الأسعار عبر priceValidationService بالتواقيع الصحيحة.
+ * ✅ #8 — يتحقق من سقف قيمة الفاتورة (Settings.sales.maxInvoiceValue).
+ */
+const validateMaxInvoiceValue = async ({ total, overrideReason, req }) => {
+  const settings = await Settings.getSettings();
+  const maxValue = Number(settings.sales?.maxInvoiceValue) || 0;
+  if (maxValue <= 0) return;
+  if (total <= maxValue) return;
+
+  if (!userHasPermission(req, 'invoices.override_max_value')) {
+    throw new AppError(
+      `قيمة الفاتورة (${total} SDG) تتجاوز السقف المسموح (${maxValue} SDG). تحتاج صلاحية "تجاوز سقف الفاتورة" للمتابعة.`,
+      403,
+      'MAX_INVOICE_VALUE_EXCEEDED_NO_PERMISSION'
+    );
+  }
+
+  if (!overrideReason || overrideReason.trim().length < 10) {
+    throw new AppError(
+      `قيمة الفاتورة (${total} SDG) تتجاوز السقف (${maxValue} SDG). يتطلب سبب تجاوز (10 أحرف على الأقل).`,
+      400,
+      'MAX_INVOICE_VALUE_OVERRIDE_REASON_REQUIRED'
+    );
+  }
+
+  logger.warn(
+    `[invoiceService] تجاوز سقف الفاتورة (${maxValue} → ${total}) — السبب: ${overrideReason}`
+  );
+};
+
+/**
+ * يتحقق من الأسعار عبر priceValidationService.
  */
 const validatePricesOrThrow = async ({ items, warehouseId, overrideReason, req }) => {
   if (!Array.isArray(items) || items.length === 0) {
@@ -273,16 +339,7 @@ const validatePricesOrThrow = async ({ items, warehouseId, overrideReason, req }
 };
 
 /**
- * ✅ v10.9 — يُنشئ Commission + SalesRepTransaction عند الاعتماد.
- * إصلاح 8 أخطاء:
- *   1. baseCommission نص (وليس كائن) — baseRate رقم.
- *   2. tiers: minSales/maxSales/bonusRate.
- *   3. direction: 'credit'.
- *   4. transactionNumber: مُولَّد.
- *   5. status: 'approved'.
- *   6. approvedBy/approvedAt.
- *   7. bonusRate: نسبة.
- *   8. invoice.commission يُحدَّث فقط عند النجاح.
+ * يُنشئ Commission + SalesRepTransaction عند الاعتماد.
  */
 const createCommissionForInvoice = async (invoice, user) => {
   if (!invoice.salesRep || !invoice.items?.length) return null;
@@ -299,7 +356,6 @@ const createCommissionForInvoice = async (invoice, user) => {
 
   let totalCommission = 0;
 
-  // ✅ v10.9: baseCommission نص — baseRate رقم
   const baseType = commissionDoc.baseCommission || 'percentage';
   const baseRate = Number(commissionDoc.baseRate) || 0;
 
@@ -309,7 +365,6 @@ const createCommissionForInvoice = async (invoice, user) => {
     totalCommission += round2(baseRate);
   }
 
-  // ✅ v10.9: tiers — minSales/maxSales/bonusRate (نسبة)
   if (Array.isArray(commissionDoc.tiers)) {
     for (const tier of commissionDoc.tiers) {
       if (
@@ -329,10 +384,8 @@ const createCommissionForInvoice = async (invoice, user) => {
     return null;
   }
 
-  // ✅ v10.9: transactionNumber مُولَّد
   const transactionNumber = await generateSalesRepTransactionNumber();
 
-  // ✅ v10.9: direction 'credit' + status 'approved'
   const transaction = await SalesRepTransaction.create({
     transactionNumber,
     salesRep: invoice.salesRep,
@@ -366,7 +419,7 @@ const createCommissionForInvoice = async (invoice, user) => {
 };
 
 /**
- * A4 fix: يبني كائن discount المتوافق مع Invoice.js.
+ * يبني كائن discount المتوافق مع Invoice.js.
  */
 const buildDiscountObject = ({ discount, computedAmount }) => {
   if (!discount) {
@@ -383,11 +436,115 @@ const buildDiscountObject = ({ discount, computedAmount }) => {
   };
 };
 
+/**
+ * ✅ #3: بناء جدول الأقساط.
+ */
+const buildInstallments = ({
+  total,
+  mode = 'equal',
+  customInstallments = [],
+  count = 2,
+  intervalDays = 30,
+  firstDueDate = null,
+}) => {
+  const roundedTotal = round2(total);
+
+  if (mode === 'custom') {
+    if (!Array.isArray(customInstallments) || customInstallments.length < 2) {
+      throw new AppError('الأقساط المخصصة تحتاج قسطين على الأقل', 400, 'INVALID_INSTALLMENTS');
+    }
+    const sum = round2(customInstallments.reduce((s, i) => s + Number(i.amount || 0), 0));
+    if (Math.abs(sum - roundedTotal) > 0.01) {
+      throw new AppError(
+        `مجموع الأقساط (${sum}) لا يطابق إجمالي الفاتورة (${roundedTotal})`,
+        400,
+        'INSTALLMENTS_SUM_MISMATCH'
+      );
+    }
+    return customInstallments.map((inst, idx) => ({
+      index: idx + 1,
+      dueDate: new Date(inst.dueDate),
+      amount: round2(Number(inst.amount)),
+      paidAmount: 0,
+      status: INSTALLMENT_STATUSES.PENDING,
+    }));
+  }
+
+  // mode === 'equal'
+  if (count < 2) {
+    throw new AppError('عدد الأقساط يجب أن يكون 2 على الأقل', 400, 'INVALID_INSTALLMENTS');
+  }
+  const perInstallment = round2(roundedTotal / count);
+  const baseDate = firstDueDate
+    ? new Date(firstDueDate)
+    : new Date(Date.now() + intervalDays * 86400000);
+
+  const result = [];
+  let accumulated = 0;
+
+  for (let i = 0; i < count; i += 1) {
+    const isLast = i === count - 1;
+    const amount = isLast ? round2(roundedTotal - accumulated) : perInstallment;
+    accumulated = round2(accumulated + amount);
+
+    const dueDate = new Date(baseDate);
+    dueDate.setDate(dueDate.getDate() + i * intervalDays);
+
+    result.push({
+      index: i + 1,
+      dueDate,
+      amount,
+      paidAmount: 0,
+      status: INSTALLMENT_STATUSES.PENDING,
+    });
+  }
+
+  return result;
+};
+
+/**
+ * ✅ #3: توزيع دفعة على الأقساط (FIFO — الأقدم أولاً).
+ */
+const distributePaymentToInstallments = (installments, amount) => {
+  if (!Array.isArray(installments) || installments.length === 0 || amount <= 0) {
+    return { updated: [], remainingAmount: amount };
+  }
+
+  let remaining = round2(amount);
+  const updated = [];
+
+  const sorted = [...installments].sort((a, b) => new Date(a.dueDate) - new Date(b.dueDate));
+
+  for (const inst of sorted) {
+    if (remaining <= 0) break;
+    if (inst.status === INSTALLMENT_STATUSES.PAID) continue;
+
+    const needed = round2(inst.amount - (inst.paidAmount || 0));
+    if (needed <= 0) continue;
+
+    const pay = Math.min(needed, remaining);
+    inst.paidAmount = round2((inst.paidAmount || 0) + pay);
+    remaining = round2(remaining - pay);
+
+    if (inst.paidAmount >= inst.amount - 0.01) {
+      inst.status = INSTALLMENT_STATUSES.PAID;
+      inst.paidAt = new Date();
+    } else {
+      inst.status = INSTALLMENT_STATUSES.PARTIAL;
+    }
+
+    updated.push({ index: inst.index, amount: pay });
+  }
+
+  return { updated, remainingAmount: remaining };
+};
+
 /* ─────────────────────────────────────────────────────────────
- * 2) createInvoice — إنشاء فاتورة مباشرة
+ * 1) createInvoice
  * ───────────────────────────────────────────────────────────── */
 
 export const createInvoice = async ({ body, user, req }) => {
+  // ✅ Hotfix: destructuring كامل — كان ينقصه pharmacy/salesRep/...
   const {
     pharmacy,
     salesRep,
@@ -395,14 +552,20 @@ export const createInvoice = async ({ body, user, req }) => {
     items,
     discount,
     taxRate = 0,
+    notes,
     paymentType,
     dueDate,
     totalInstallments,
+    installments: customInstallments,
+    installmentsMode,
+    installmentsIntervalDays = 30,
+    firstDueDate,
     paidAmount = 0,
     paymentMethod,
     overrideReason,
+    creditOverrideReason,
+    maxValueOverrideReason,
     cashFundId,
-    notes,
   } = body;
 
   // ─── 1) التحقق من الصيدلية ───
@@ -429,10 +592,36 @@ export const createInvoice = async ({ body, user, req }) => {
     throw new AppError('عدد الأقساط يجب أن يكون 2 على الأقل', 400, 'INVALID_INSTALLMENTS');
   }
 
-  // ─── 4) التحقق من الأسعار (A3) ───
+  // ─── 4) التحقق من الأسعار ───
   await validatePricesOrThrow({ items, warehouseId: warehouse, overrideReason, req });
 
-  // ─── 5) صرف المخزون + بناء items الحقيقية ───
+  // ─── 5) حساب المجاميع الأولية + التحقق من السقف/الائتمان ───
+  const provisionalItems = items.map((it) => ({
+    unitPrice: Number(it.unitPrice),
+    quantity: Number(it.quantity),
+  }));
+  const provisionalTotals = calculateTotals(
+    provisionalItems,
+    discount?.computedAmount || 0,
+    taxRate
+  );
+
+  await validateMaxInvoiceValue({
+    total: provisionalTotals.total,
+    overrideReason: maxValueOverrideReason,
+    req,
+  });
+
+  if (paymentType !== 'cash') {
+    await validateCreditLimit({
+      customer,
+      newTotal: provisionalTotals.total - paidAmount,
+      overrideReason: creditOverrideReason,
+      req,
+    });
+  }
+
+  // ─── 6) صرف المخزون + بناء items الحقيقية ───
   let issuedLots = [];
   let invoiceItems = [];
 
@@ -452,17 +641,12 @@ export const createInvoice = async ({ body, user, req }) => {
     );
   }
 
-  // ─── 6) حساب المجاميع ───
+  // ─── 7) حساب المجاميع النهائية ───
   const { subtotal, discountAmount, taxAmount, total } = calculateTotals(
     invoiceItems,
     discount?.computedAmount || 0,
     taxRate
   );
-
-  // ─── 7) التحقق من حد الائتمان ───
-  if (paymentType !== 'cash') {
-    await validateCreditLimit(customer, total - paidAmount);
-  }
 
   // ─── 8) COGS ───
   const costAmount = calculateIssuedCost(issuedLots);
@@ -470,7 +654,20 @@ export const createInvoice = async ({ body, user, req }) => {
   // ─── 9) توليد رقم الفاتورة ───
   const invoiceNumber = await generateInvoiceNumber();
 
-  // ─── 10) إنشاء الفاتورة ───
+  // ─── 10) بناء جدول الأقساط ───
+  let installmentsArray = [];
+  if (paymentType === PAYMENT_TYPES.INSTALLMENTS) {
+    installmentsArray = buildInstallments({
+      total,
+      mode: installmentsMode || 'equal',
+      customInstallments: customInstallments || [],
+      count: totalInstallments || 2,
+      intervalDays: installmentsIntervalDays,
+      firstDueDate: firstDueDate || null,
+    });
+  }
+
+  // ─── 11) إنشاء الفاتورة ───
   let invoice;
   try {
     invoice = await Invoice.create({
@@ -492,6 +689,7 @@ export const createInvoice = async ({ body, user, req }) => {
       paymentType,
       dueDate: dueDate || null,
       totalInstallments: totalInstallments || 0,
+      installments: installmentsArray,
       paymentMethod: paymentMethod || '',
       status: 'pending',
       notes: notes || '',
@@ -502,7 +700,21 @@ export const createInvoice = async ({ body, user, req }) => {
     throw err;
   }
 
-  // ─── 11) القيود + الحركة النقدية ───
+  // ─── 11.5) دفعة أولى + أقساط ───
+  if (paymentType === PAYMENT_TYPES.INSTALLMENTS && paidAmount > 0) {
+    distributePaymentToInstallments(invoice.installments, paidAmount);
+    invoice.payments.push({
+      amount: round2(paidAmount),
+      method: paymentMethod || 'cash',
+      paidAt: new Date(),
+      recordedBy: user?._id || null,
+      notes: 'دفعة مقدمة عند الإنشاء',
+    });
+    invoice.recalculateFromInstallments();
+    await invoice.save();
+  }
+
+  // ─── 12) القيود + الحركة النقدية ───
   try {
     const remaining = round2(total - paidAmount);
 
@@ -576,16 +788,16 @@ export const createInvoice = async ({ body, user, req }) => {
     throw err;
   }
 
-  // ─── 12) تحديث الحالة ───
+  // ─── 13) تحديث الحالة ───
   if (paidAmount >= total - 0.01) invoice.status = 'paid';
   else if (paidAmount > 0) invoice.status = 'partial';
   else invoice.status = 'pending';
   await invoice.save();
 
-  // ─── 13) Commission (✅ v10.9) ───
+  // ─── 14) Commission ───
   await createCommissionForInvoice(invoice, user);
 
-  // ─── 14) Audit ───
+  // ─── 15) Audit ───
   await logAuditEvent({
     req: req || { user },
     action: AUDIT_ACTIONS.CREATE,
@@ -596,6 +808,12 @@ export const createInvoice = async ({ body, user, req }) => {
     meta: {
       after: invoice.toObject(),
       override: overrideReason ? { reason: overrideReason, by: user?._id } : null,
+      creditOverride: creditOverrideReason
+        ? { reason: creditOverrideReason, by: user?._id }
+        : null,
+      maxValueOverride: maxValueOverrideReason
+        ? { reason: maxValueOverrideReason, by: user?._id }
+        : null,
     },
   });
 
@@ -605,8 +823,9 @@ export const createInvoice = async ({ body, user, req }) => {
 };
 
 /* ─────────────────────────────────────────────────────────────
- * 3) createDraft — مسودة
+ * 2) createDraft
  * ───────────────────────────────────────────────────────────── */
+
 export const createDraft = async ({ body, user }) => {
   const { pharmacy, salesRep, warehouse, items, discount, taxRate = 0, notes } = body;
 
@@ -671,8 +890,9 @@ export const createDraft = async ({ body, user }) => {
 };
 
 /* ─────────────────────────────────────────────────────────────
- * 4) updateDraft — تعديل مسودة
+ * 3) updateDraft
  * ───────────────────────────────────────────────────────────── */
+
 export const updateDraft = async ({ invoiceId, body, user }) => {
   const invoice = await Invoice.findById(invoiceId);
   if (!invoice) throw new AppError('الفاتورة غير موجودة', 404, 'INVOICE_NOT_FOUND');
@@ -737,8 +957,9 @@ export const updateDraft = async ({ invoiceId, body, user }) => {
 };
 
 /* ─────────────────────────────────────────────────────────────
- * 5) finalizeInvoice — اعتماد مسودة
+ * 4) finalizeInvoice
  * ───────────────────────────────────────────────────────────── */
+
 export const finalizeInvoice = async ({ invoiceId, body, user, req }) => {
   const invoice = await Invoice.findById(invoiceId);
   if (!invoice) throw new AppError('الفاتورة غير موجودة', 404, 'INVOICE_NOT_FOUND');
@@ -746,13 +967,21 @@ export const finalizeInvoice = async ({ invoiceId, body, user, req }) => {
     throw new AppError('يمكن اعتماد المسودات فقط', 400, 'NOT_A_DRAFT');
   }
 
+  // ✅ Hotfix: destructuring كامل — كان ينقصه installmentsMode,
+  // customInstallments, installmentsIntervalDays, firstDueDate
   const {
     paymentType,
     dueDate,
     totalInstallments,
+    installments: customInstallments,
+    installmentsMode,
+    installmentsIntervalDays = 30,
+    firstDueDate,
     paidAmount = 0,
     paymentMethod,
     overrideReason,
+    creditOverrideReason,
+    maxValueOverrideReason,
     cashFundId,
   } = body;
 
@@ -770,10 +999,22 @@ export const finalizeInvoice = async ({ invoiceId, body, user, req }) => {
     throw new AppError('عدد الأقساط يجب أن يكون 2 على الأقل', 400, 'INVALID_INSTALLMENTS');
   }
 
-  // ─── 2) التحقق من الائتمان ───
+  // ─── 2أ) التحقق من سقف الفاتورة ───
+  await validateMaxInvoiceValue({
+    total: invoice.total,
+    overrideReason: maxValueOverrideReason,
+    req,
+  });
+
+  // ─── 2ب) التحقق من الائتمان ───
   const customer = await Customer.findById(invoice.pharmacy);
   if (paymentType !== 'cash') {
-    await validateCreditLimit(customer, invoice.total - paidAmount);
+    await validateCreditLimit({
+      customer,
+      newTotal: invoice.total - paidAmount,
+      overrideReason: creditOverrideReason,
+      req,
+    });
   }
 
   // ─── 3) التحقق من الأسعار ───
@@ -799,23 +1040,46 @@ export const finalizeInvoice = async ({ invoiceId, body, user, req }) => {
 
   const costAmount = calculateIssuedCost(issuedLots);
 
-  // ─── 5) تحديث الفاتورة ───
+  // ─── 5) بناء الأقساط ───
+  let installmentsArray = [];
+  if (paymentType === PAYMENT_TYPES.INSTALLMENTS) {
+    installmentsArray = buildInstallments({
+      total: invoice.total,
+      mode: installmentsMode || 'equal',
+      customInstallments: customInstallments || [],
+      count: totalInstallments || 2,
+      intervalDays: installmentsIntervalDays,
+      firstDueDate: firstDueDate || null,
+    });
+  }
+
+  // ─── 6) تحديث الفاتورة ───
   invoice.items = invoiceItems;
   invoice.paymentType = paymentType;
   invoice.dueDate = dueDate || null;
   invoice.totalInstallments = totalInstallments || 0;
+  invoice.installments = installmentsArray;
   invoice.paidAmount = round2(paidAmount);
   invoice.remainingAmount = round2(invoice.total - paidAmount);
   invoice.paymentMethod = paymentMethod || '';
   invoice.finalizedBy = user?._id || null;
   invoice.finalizedAt = new Date();
-  if (overrideReason) {
-    invoice.overrideReason = overrideReason;
-    invoice.overrideBy = user?._id || null;
+
+  if (paymentType === PAYMENT_TYPES.INSTALLMENTS && paidAmount > 0) {
+    distributePaymentToInstallments(invoice.installments, paidAmount);
+    invoice.payments.push({
+      amount: round2(paidAmount),
+      method: paymentMethod || 'cash',
+      paidAt: new Date(),
+      recordedBy: user?._id || null,
+      notes: 'دفعة مقدمة عند الاعتماد',
+    });
+    invoice.recalculateFromInstallments();
   }
+
   await invoice.save();
 
-  // ─── 6) القيود + الحركة النقدية ───
+  // ─── 7) القيود + الحركة النقدية ───
   try {
     const remaining = round2(invoice.total - paidAmount);
 
@@ -890,16 +1154,16 @@ export const finalizeInvoice = async ({ invoiceId, body, user, req }) => {
     throw err;
   }
 
-  // ─── 7) الحالة ───
+  // ─── 8) الحالة ───
   if (paidAmount >= invoice.total - 0.01) invoice.status = 'paid';
   else if (paidAmount > 0) invoice.status = 'partial';
   else invoice.status = 'pending';
   await invoice.save();
 
-  // ─── 8) Commission (✅ v10.9) ───
+  // ─── 9) Commission ───
   await createCommissionForInvoice(invoice, user);
 
-  // ─── 9) Audit ───
+  // ─── 10) Audit ───
   await logAuditEvent({
     req: { user },
     action: AUDIT_ACTIONS.UPDATE,
@@ -907,21 +1171,33 @@ export const finalizeInvoice = async ({ invoiceId, body, user, req }) => {
     resourceId: invoice._id,
     description: `اعتماد فاتورة ${invoice.invoiceNumber}`,
     success: true,
-    meta: { after: invoice.toObject() },
+    meta: {
+      after: invoice.toObject(),
+      creditOverride: creditOverrideReason
+        ? { reason: creditOverrideReason, by: user?._id }
+        : null,
+      maxValueOverride: maxValueOverrideReason
+        ? { reason: maxValueOverrideReason, by: user?._id }
+        : null,
+    },
   });
 
   return invoice;
 };
 
 /* ─────────────────────────────────────────────────────────────
- * 6) registerPayment — دفعة على فاتورة قائمة
+ * 5) registerPayment
  * ───────────────────────────────────────────────────────────── */
+
 export const registerPayment = async ({
   invoiceId,
   amount,
   paymentMethod,
   cashFundId,
+  installmentIndex = null,
+  notes = '',
   user,
+  req,
 }) => {
   const invoice = await Invoice.findById(invoiceId);
   if (!invoice) throw new AppError('الفاتورة غير موجودة', 404, 'INVOICE_NOT_FOUND');
@@ -944,7 +1220,6 @@ export const registerPayment = async ({
     );
   }
 
-  // ─── 1) CashTransaction + CUSTOMER_PAYMENT ───
   await cashService.createCashTransaction({
     direction: 'in',
     amount,
@@ -952,7 +1227,7 @@ export const registerPayment = async ({
     cashFundId: paymentMethod === 'cash' ? cashFundId : null,
     bankAccountId: null,
     transactionDate: new Date(),
-    description: `دفعة على فاتورة ${invoice.invoiceNumber}`,
+    description: `دفعة على فاتورة ${invoice.invoiceNumber}${installmentIndex ? ` (قسط ${installmentIndex})` : ''}`,
     referenceType: 'invoice',
     referenceId: invoice._id,
     user,
@@ -971,30 +1246,65 @@ export const registerPayment = async ({
     description: `تحصيل دفعة — ${invoice.invoiceNumber}`,
   });
 
-  // ─── 2) تحديث الفاتورة ───
-  invoice.paidAmount = round2(invoice.paidAmount + amount);
-  invoice.remainingAmount = round2(invoice.total - invoice.paidAmount);
-  if (invoice.paidAmount >= invoice.total - 0.01) {
-    invoice.status = 'paid';
-    invoice.paidAt = new Date();
+  invoice.payments.push({
+    amount: round2(amount),
+    method: paymentMethod || 'cash',
+    paidAt: new Date(),
+    installmentIndex: installmentIndex || null,
+    recordedBy: user?._id || null,
+    notes: notes || '',
+  });
+
+  if (invoice.paymentType === PAYMENT_TYPES.INSTALLMENTS && Array.isArray(invoice.installments)) {
+    if (installmentIndex) {
+      const inst = invoice.installments.find((i) => i.index === installmentIndex);
+      if (!inst) {
+        throw new AppError(`القسط ${installmentIndex} غير موجود`, 404, 'INSTALLMENT_NOT_FOUND');
+      }
+      inst.paidAmount = round2((inst.paidAmount || 0) + amount);
+      inst.paidAt = new Date();
+      inst.status = inst.paidAmount >= inst.amount - 0.01
+        ? INSTALLMENT_STATUSES.PAID
+        : INSTALLMENT_STATUSES.PARTIAL;
+    } else {
+      distributePaymentToInstallments(invoice.installments, amount);
+    }
+    invoice.recalculateFromInstallments();
   } else {
-    invoice.status = 'partial';
+    invoice.paidAmount = round2(invoice.paidAmount + amount);
+    invoice.remainingAmount = round2(invoice.total - invoice.paidAmount);
+    if (invoice.paidAmount >= invoice.total - 0.01) {
+      invoice.status = 'paid';
+      invoice.paidAt = new Date();
+    } else {
+      invoice.status = 'partial';
+    }
   }
+
   await invoice.save();
 
-  // ─── 3) تحديث رصيد العميل ───
   await Customer.updateOne(
     { _id: invoice.pharmacy },
     { $inc: { currentBalance: -amount } }
   );
 
-  // ─── 4) Audit ───
+  try {
+    const commissionService = await import('./commissionService.js');
+    await commissionService.calculateForCollection({
+      invoice,
+      amount,
+      user,
+    });
+  } catch (commErr) {
+    logger.warn(`[invoiceService] فشل حساب العمولة: ${commErr.message}`);
+  }
+
   await logAuditEvent({
-    req: { user },
+    req: req || { user },
     action: AUDIT_ACTIONS.UPDATE,
     resource: 'Invoice',
     resourceId: invoice._id,
-    description: `دفعة ${amount} SDG على ${invoice.invoiceNumber}`,
+    description: `دفعة ${amount} SDG على ${invoice.invoiceNumber}${installmentIndex ? ` (قسط ${installmentIndex})` : ''}`,
     success: true,
   });
 
@@ -1002,8 +1312,9 @@ export const registerPayment = async ({
 };
 
 /* ─────────────────────────────────────────────────────────────
- * 7) cancelInvoice — إلغاء فاتورة
+ * 6) cancelInvoice
  * ───────────────────────────────────────────────────────────── */
+
 export const cancelInvoice = async ({ invoiceId, reason, user }) => {
   const invoice = await Invoice.findById(invoiceId);
   if (!invoice) throw new AppError('الفاتورة غير موجودة', 404, 'INVOICE_NOT_FOUND');
@@ -1038,6 +1349,25 @@ export const cancelInvoice = async ({ invoiceId, reason, user }) => {
         logger.warn(`[invoiceService] فشل إرجاع Stock (${it.batch}): ${err.message}`);
       }
     }
+  }
+
+  // ─── 1.5) عكس الدفعات ───
+  if (Array.isArray(invoice.payments) && invoice.payments.length > 0) {
+    for (const payment of invoice.payments) {
+      if (!payment.isReversed) {
+        payment.isReversed = true;
+        payment.reversedBy = user?._id || null;
+        payment.reverseReason = `إلغاء فاتورة: ${reason || ''}`.trim();
+      }
+    }
+  }
+
+  // ─── 1.6) عكس المدفوع من العميل ───
+  if (invoice.paidAmount > 0) {
+    await Customer.updateOne(
+      { _id: invoice.pharmacy },
+      { $inc: { currentBalance: -invoice.paidAmount } }
+    );
   }
 
   // ─── 2) عكس رصيد العميل ───

@@ -24,8 +24,9 @@ import AccountingEntry from '../models/AccountingEntry.js';
 import CashTransaction from '../models/CashTransaction.js';
 import CashFund from '../models/CashFund.js';
 import BankAccount from '../models/BankAccount.js';
-// ⚠️ 🅲: حُذف import Check
-
+// ✅ #8: مراجعة فعالية الحد الائتماني
+import Customer from '../models/Customer.js';
+import Invoice, { INVOICE_STATUSES } from '../models/Invoice.js';
 import accountingService from '../services/accountingService.js';
 import cashService from '../services/cashService.js';
 import {
@@ -523,10 +524,200 @@ export async function getIncomeSummaryReport(req, res, next) {
   }
 }
 
-/**
- * ✅ 🅲: getChecksReport — محذوف.
- * Check أُلغي.
+/* ─────────────────────────────────────────────────────────────
+ * 6) ✅ #8: مراجعة فعالية الحد الائتماني
+ * ─────────────────────────────────────────────────────────────
+ * تعرض لكل عميل:
+ *   - الحد الحالي + الرصيد + الاستغلال %
+ *   - أقصى فاتورة تاريخية + متوسط
+ *   - عدد الفواتير المتأخرة + أقصى أيام تأخير
+ *   - الحد المقترح (بناءً على أقصى فاتورة × 1.5، بحد أدنى = الحد الحالي)
+ *   - توصية (زيادة/مراجعة/مناسب)
  */
+
+export async function getCreditReviewReport(req, res, next) {
+  try {
+    // 1) جلب كل العملاء النشطين
+    const customers = await Customer.find({ isActive: true })
+      .select('name phone code creditLimit currentBalance isBlocked blockReason')
+      .lean();
+
+    if (customers.length === 0) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          summary: {
+            totalCustomers: 0,
+            withLimit: 0,
+            overLimit: 0,
+            highUtilization: 0,
+            withOverdue: 0,
+          },
+          rows: [],
+          generatedAt: new Date(),
+        },
+      });
+    }
+
+    const customerIds = customers.map((c) => c._id);
+
+    // 2) تجميع إحصائيات الفواتير (استعلام واحد)
+    const now = new Date();
+    const invoiceStats = await Invoice.aggregate([
+      {
+        $match: {
+          pharmacy: { $in: customerIds },
+          status: { $nin: [INVOICE_STATUSES.DRAFT, INVOICE_STATUSES.CANCELLED] },
+        },
+      },
+      {
+        $addFields: {
+          _daysOverdue: {
+            $cond: [
+              {
+                $and: [
+                  { $eq: ['$status', 'overdue'] },
+                  { $ne: ['$dueDate', null] },
+                ],
+              },
+              {
+                $ceil: {
+                  $divide: [
+                    { $subtract: [now, '$dueDate'] },
+                    86400000,
+                  ],
+                },
+              },
+              0,
+            ],
+          },
+        },
+      },
+      {
+        $group: {
+          _id: '$pharmacy',
+          maxInvoiceTotal: { $max: '$total' },
+          avgInvoiceTotal: { $avg: '$total' },
+          totalSales: { $sum: '$total' },
+          invoiceCount: { $sum: 1 },
+          overdueCount: {
+            $sum: { $cond: [{ $eq: ['$status', 'overdue'] }, 1, 0] },
+          },
+          maxOverdueDays: { $max: '$_daysOverdue' },
+          lastInvoiceAt: { $max: '$invoiceDate' },
+        },
+      },
+    ]);
+
+    const statsMap = new Map(invoiceStats.map((s) => [String(s._id), s]));
+
+    // 3) بناء الصفوف
+    const rows = customers.map((c) => {
+      const stats = statsMap.get(String(c._id)) || {};
+      const limit = round2(c.creditLimit || 0);
+      const balance = round2(c.currentBalance || 0);
+      const utilization = limit > 0 ? round2((balance / limit) * 100) : 0;
+      const maxInvoiceTotal = round2(stats.maxInvoiceTotal || 0);
+
+      // الحد المقترح: أقصى فاتورة × 1.5 (مقرّب لأقرب 1000)، بحد أدنى = الحد الحالي
+      const rawSuggested = Math.ceil((maxInvoiceTotal * 1.5) / 1000) * 1000;
+      const suggestedLimit = Math.max(rawSuggested, limit);
+
+      let recommendation = 'الحد مناسب';
+      if (c.isBlocked) {
+        recommendation = `محظور — ${c.blockReason || 'سبب غير مذكور'}`;
+      } else if (limit === 0) {
+        recommendation = maxInvoiceTotal > 0 ? 'لا يوجد حد — يُنصح بتحديده' : 'لا يوجد حد';
+      } else if (utilization > 90) {
+        recommendation = 'زيادة الحد — استغلال مرتفع جداً';
+      } else if (utilization > 70) {
+        recommendation = 'مراجعة — استغلال مرتفع';
+      } else if (maxInvoiceTotal > limit) {
+        recommendation = 'زيادة الحد — فاتورة تاريخية أكبر';
+      }
+
+      return {
+        customerId: c._id,
+        name: c.name,
+        phone: c.phone || '',
+        code: c.code || '',
+        isBlocked: Boolean(c.isBlocked),
+        creditLimit: limit,
+        currentBalance: balance,
+        availableCredit: round2(Math.max(0, limit - balance)),
+        utilizationPercent: utilization,
+        maxInvoiceTotal,
+        avgInvoiceTotal: round2(stats.avgInvoiceTotal || 0),
+        totalSales: round2(stats.totalSales || 0),
+        invoiceCount: stats.invoiceCount || 0,
+        overdueCount: stats.overdueCount || 0,
+        maxOverdueDays: stats.maxOverdueDays || 0,
+        lastInvoiceAt: stats.lastInvoiceAt || null,
+        suggestedLimit,
+        recommendation,
+      };
+    });
+
+    // 4) ترتيب: الأعلى استغلالاً أولاً
+    rows.sort((a, b) => b.utilizationPercent - a.utilizationPercent);
+
+    // 5) ملخص
+    const summary = {
+      totalCustomers: rows.length,
+      withLimit: rows.filter((r) => r.creditLimit > 0).length,
+      overLimit: rows.filter((r) => r.creditLimit > 0 && r.currentBalance > r.creditLimit).length,
+      highUtilization: rows.filter((r) => r.utilizationPercent > 70).length,
+      withOverdue: rows.filter((r) => r.overdueCount > 0).length,
+    };
+
+    const meta = makeExportMeta({ title: 'مراجعة فعالية الحد الائتماني' });
+
+    const columns = [
+      'الصيدلية',
+      'الكود',
+      'الحد الحالي',
+      'الرصيد الحالي',
+      'الاستغلال %',
+      'الفاتورة القصوى',
+      'عدد الفواتير',
+      'فواتير متأخرة',
+      'أقصى تأخير (يوم)',
+      'الحد المقترح',
+      'التوصية',
+    ];
+
+    const rowsForExport = rows.map((r) => [
+      r.name,
+      r.code,
+      r.creditLimit,
+      r.currentBalance,
+      `${r.utilizationPercent}%`,
+      r.maxInvoiceTotal,
+      r.invoiceCount,
+      r.overdueCount,
+      r.maxOverdueDays,
+      r.suggestedLimit,
+      r.recommendation,
+    ]);
+
+    return respond({
+      req,
+      res,
+      title: 'مراجعة فعالية الحد الائتماني',
+      columns,
+      rows: rowsForExport,
+      meta,
+      summaryRows: [],
+      jsonData: {
+        summary,
+        rows,
+        generatedAt: new Date(),
+      },
+    });
+  } catch (err) {
+    next(err);
+  }
+}
 export default {
   getTrialBalance,
   getCashTransactionsReport,
@@ -534,4 +725,5 @@ export default {
   // ⚠️ 🅲: getChecksReport — محذوف
   getExpensesReport,
   getIncomeSummaryReport,
+  getCreditReviewReport,
 };

@@ -3,6 +3,10 @@
  * @description
  * تعريف مسارات التطبيق — Phase 4 + Phase 5 + AuditLogs.
  *
+ * ✅ v11.0 (2026-11-21):
+ * - إضافة SalesRepDetailPage + route /sales-reps/:id
+ *   (نظام مناديب مبسّط — صفحة واحدة لكل مندوب بدل 6 tabs).
+ *
  * ⚠️ إصلاح 2026-11-12:
  * - F1: إضافة `AuditLogsPage` (lazy import).
  * - F2: إضافة route `/audit-logs` — بصلاحية `audit.view`.
@@ -39,6 +43,9 @@ const Items = lazy(() => import('../pages/Items.jsx'));
 const Suppliers = lazy(() => import('../pages/Suppliers.jsx'));
 const Customers = lazy(() => import('../pages/Customers.jsx'));
 const Stock = lazy(() => import('../pages/Stock.jsx'));
+const StocktakePage = lazy(() => import('../pages/StocktakePage.jsx'));
+const StockAdjustmentsPage = lazy(() => import('../pages/StockAdjustments.jsx'));
+const StockAdjustmentDetail = lazy(() => import('../pages/StockAdjustmentDetail.jsx'));
 
 // ═══════════════════════════════════════════════════════════
 // 4. Phase 2 — Sales
@@ -68,7 +75,17 @@ const SalesReportsPage = lazy(() => import('../pages/SalesReportsPage.jsx'));
 const CustomerReportsPage = lazy(() => import('../pages/CustomerReportsPage.jsx'));
 const SupplierReportsPage = lazy(() => import('../pages/SupplierReportsPage.jsx'));
 const InventoryReportsPage = lazy(() => import('../pages/InventoryReportsPage.jsx'));
+// ✅ #1 + #5: تقارير جديدة
+const PriceListReportPage = lazy(() => import('../pages/PriceListReportPage.jsx'));
+const ItemMovementReportPage = lazy(() => import('../pages/ItemMovementReportPage.jsx'));
 const SalesRepTransactionsPage = lazy(() => import('../pages/SalesRepTransactionsPage.jsx'));
+
+// ═══════════════════════════════════════════════════════════
+// ✅ v11.0 — Sales Reps (نظام مبسّط)
+// ═══════════════════════════════════════════════════════════
+const SalesRepsPage = lazy(() => import('../pages/SalesRepsPage.jsx'));
+const SalesRepDetailPage = lazy(() => import('../pages/SalesRepDetailPage.jsx'));   // ← جديد
+
 // ═══════════════════════════════════════════════════════════
 // 7. Phase 5 — Notifications + Backup
 // ═══════════════════════════════════════════════════════════
@@ -81,7 +98,7 @@ const BackupPage = lazy(() => import('../pages/BackupPage.jsx'));
 const UsersPage = lazy(() => import('../pages/UsersPage.jsx'));
 
 // ═══════════════════════════════════════════════════════════
-// ✅ Phase 5 — AuditLogs (جديد)
+// ✅ Phase 5 — AuditLogs
 // ═══════════════════════════════════════════════════════════
 const AuditLogsPage = lazy(() => import('../pages/AuditLogsPage.jsx'));
 
@@ -150,6 +167,9 @@ function AppRoutes() {
           <Route path="inventory/suppliers" element={<Suppliers />} />
           <Route path="inventory/customers" element={<Customers />} />
           <Route path="inventory/stock" element={<Stock />} />
+          <Route path="inventory/stocktake" element={<StocktakePage />} />
+          <Route path="inventory/stock-adjustments" element={<StockAdjustmentsPage />} />
+          <Route path="inventory/stock-adjustments/:id" element={<StockAdjustmentDetail />} />
 
           {/* Phase 2 — Sales */}
           <Route path="sales" element={<Sales />} />
@@ -159,6 +179,11 @@ function AppRoutes() {
           <Route path="sales/purchase-receipts" element={<PurchaseReceipts />} />
           <Route path="sales/supplier-returns" element={<SupplierReturns />} />
           <Route path="sales/rep-transactions" element={<SalesRepTransactionsPage />} />
+
+          {/* ✅ v11.0 — Sales Reps (نظام مبسّط) */}
+          <Route path="sales-reps" element={<SalesRepsPage />} />
+          <Route path="sales-reps/:id" element={<SalesRepDetailPage />} />   {/* ← جديد */}
+
           {/* Phase 3 — Finance */}
           <Route path="finance" element={<FinancePage />} />
           <Route path="finance/cash-funds" element={<CashFundsPage />} />
@@ -173,6 +198,10 @@ function AppRoutes() {
           <Route path="reports/customers" element={<CustomerReportsPage />} />
           <Route path="reports/suppliers" element={<SupplierReportsPage />} />
           <Route path="reports/inventory" element={<InventoryReportsPage />} />
+          {/* ✅ #1: قائمة الأسعار */}
+          <Route path="reports/price-list" element={<PriceListReportPage />} />
+          {/* ✅ #5: حركة صنف */}
+          <Route path="reports/item-movement/:itemId" element={<ItemMovementReportPage />} />
 
           {/* Phase 5 — Notifications + Backup */}
           <Route path="notifications" element={<NotificationsPage />} />
@@ -188,7 +217,7 @@ function AppRoutes() {
             }
           />
 
-          {/* ✅ Phase 5 — AuditLogs (جديد) */}
+          {/* ✅ Phase 5 — AuditLogs */}
           <Route
             path="audit-logs"
             element={

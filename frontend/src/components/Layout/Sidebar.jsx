@@ -28,6 +28,8 @@ import {
   Wallet,
   Coins,
   Bell,
+  History,
+  BadgeDollarSign,
   Landmark,
   ScrollText,
   BarChart3,
@@ -52,10 +54,9 @@ function SidebarLink({ to, icon: Icon, label, end = false, badge = 0 }) {
       to={to}
       end={end}
       className={({ isActive }) =>
-        `flex items-center gap-3 px-4 py-2.5 rounded-md text-sm font-medium transition-colors ${
-          isActive
-            ? 'bg-primary-800 text-white'
-            : 'text-neutral-700 hover:bg-neutral-100'
+        `flex items-center gap-3 px-4 py-2.5 rounded-md text-sm font-medium transition-colors ${isActive
+          ? 'bg-primary-800 text-white'
+          : 'text-neutral-700 hover:bg-neutral-100'
         }`
       }
     >
@@ -78,11 +79,10 @@ function SidebarGroup({ title, icon: Icon, children, defaultOpen = false, isActi
       <button
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
-        className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-md text-sm font-medium transition-colors ${
-          isActiveGroup
+        className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-md text-sm font-medium transition-colors ${isActiveGroup
             ? 'bg-primary-50 text-primary-800'
             : 'text-neutral-700 hover:bg-neutral-100'
-        }`}
+          }`}
       >
         <div className="flex items-center gap-3">
           {Icon && <Icon size={18} className="flex-shrink-0" />}
@@ -192,6 +192,13 @@ function Sidebar() {
             {hasPermission('stocks.view') && (
               <SidebarLink to="/inventory/stock" icon={ClipboardList} label="المخزون" />
             )}
+                        {/* ✅ #2: جرد المخازن */}
+            {hasPermission('stocktakes.view') && (
+              <SidebarLink to="/inventory/stocktake" icon={ClipboardList} label="جرد المخازن" />
+            )}
+            {hasPermission('stock_adjustments.view') && (
+              <SidebarLink to="/inventory/stock-adjustments" icon={FileText} label="مستندات الضبط" />
+            )}
           </SidebarGroup>
         )}
 
@@ -215,6 +222,10 @@ function Sidebar() {
             {/* ✅ v10.9 — جديد */}
             {hasPermission('sales_rep_transactions.view') && (
               <SidebarLink to="/sales/rep-transactions" icon={DollarSign} label="حركات المناديب" />
+            )}
+            {/* ✅ #9: صفحة المناديب */}
+            {hasPermission('reports.view') && (
+              <SidebarLink to="/sales-reps" icon={Users} label="المناديب" />
             )}
           </SidebarGroup>
         )}
@@ -276,6 +287,10 @@ function Sidebar() {
             <SidebarLink to="/reports/customers" icon={Users} label="تقارير العملاء" />
             <SidebarLink to="/reports/suppliers" icon={Store} label="تقارير الموردين" />
             <SidebarLink to="/reports/inventory" icon={Package} label="تقارير المخزون" />
+                        {/* ✅ #1: قائمة الأسعار */}
+            <SidebarLink to="/reports/price-list" icon={BadgeDollarSign} label="قائمة الأسعار" />
+            {/* ✅ #5: حركة صنف */}
+            <SidebarLink to="/reports/item-movement" icon={History} label="حركة صنف" />
           </SidebarGroup>
         )}
 

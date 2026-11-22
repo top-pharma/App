@@ -1,6 +1,11 @@
 /**
  * @file itemController.js
  * @description منطق إدارة الأصناف (CRUD + البحث بالباركود + تحت حد الطلب).
+ *
+ * ✅ v10.21 (2026-11-21):
+ * - إصلاح 409 على units.base.barcode:
+ *   sparse:true لا يتجاهل '' (فقط الحقل الغائب)، لذلك نُنظّف
+ *   barcode من كل unit قبل الحفظ (sanitizeUnitBarcodes).
  */
 
 import { AUDIT_ACTIONS } from '../models/AuditLog.js';
@@ -40,6 +45,11 @@ const buildItemPayload = (item) => ({
   storageConditions: item.storageConditions || '',
   isActive: Boolean(item.isActive),
   notes: item.notes || '',
+  minMarginPercent: item.minMarginPercent ?? null,
+  maxDiscountPercent: item.maxDiscountPercent ?? null,
+  // ✅ #6: حالة التوفر
+  isAvailable: item.isAvailable !== undefined ? Boolean(item.isAvailable) : true,
+  availableQuantity: item.availableQuantity !== undefined ? Number(item.availableQuantity) : null,
   createdAt: item.createdAt,
   updatedAt: item.updatedAt,
 });
@@ -83,18 +93,76 @@ const ensureBarcodeUnique = async (barcode, excludeId = null) => {
   }
 };
 
+/**
+ * ✅ إصلاح 409: sparse:true لا يتجاهل '' — فقط الحقل الغائب.
+ * نحذف barcode إذا كان '' أو null من كل الوحدات قبل الحفظ.
+ *
+ * @param {Object} units — units.base / units.packaging / units.smallest
+ * @returns {Object} units مُنظَّف (بدون barcode إذا كان فارغاً)
+ */
+const sanitizeUnitBarcodes = (units) => {
+  if (!units || typeof units !== 'object') return units;
+  const clean = {};
+  for (const key of ['base', 'packaging', 'smallest']) {
+    if (!units[key] || typeof units[key] !== 'object') continue;
+    const u = { ...units[key] };
+    if (u.barcode === '' || u.barcode === null) {
+      delete u.barcode;
+    } else if (typeof u.barcode === 'string') {
+      u.barcode = u.barcode.trim();
+      if (!u.barcode) delete u.barcode;
+    }
+    clean[key] = u;
+  }
+  return clean;
+};
+
 // ============================================================
 // 1) القراءة
 // ============================================================
 
 export const listItems = asyncHandler(async (req, res) => {
-  const { page, limit, search, category, isActive, lowStock, sortBy, sortOrder } =
+  const { page, limit, search, category, isActive, lowStock, available, sortBy, sortOrder } =
     req.validatedQuery || req.query;
 
   const filter = {};
 
   if (category) filter.category = category;
   if (typeof isActive === 'boolean') filter.isActive = isActive;
+
+  // ✅ #6: فلتر available — يستبعد الأصناف التي كل دفعاتها منتهية أو نفدت
+  if (available === true) {
+    const now = new Date();
+
+    const allActiveItems = await Item.find({
+      ...filter,
+      isActive: true,
+    }).select('_id').lean();
+
+    if (allActiveItems.length === 0) {
+      return res.status(200).json({
+        success: true,
+        data: {
+          items: [],
+          pagination: { page, limit, total: 0, totalPages: 0, hasNext: false, hasPrev: false },
+        },
+      });
+    }
+
+    const allIds = allActiveItems.map((i) => i._id);
+
+    const validItemIds = await Stock.distinct('item', {
+      item: { $in: allIds },
+      quantity: { $gt: 0 },
+      isQuarantined: false,
+      expiry: { $gt: now },
+    });
+
+    const validSet = new Set(validItemIds.map((id) => String(id)));
+    const availableIds = allIds.filter((id) => validSet.has(String(id)));
+
+    filter._id = { $in: availableIds };
+  }
   if (search) {
     const rx = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
     filter.$or = [
@@ -208,7 +276,7 @@ export const createItem = asyncHandler(async (req, res) => {
     registrationNumber: data.registrationNumber || '',
     dosageForm: data.dosageForm || '',
     strength: data.strength || '',
-    units: data.units,
+    units: sanitizeUnitBarcodes(data.units),   // ✅ إصلاح 409
     supportedUnits: data.supportedUnits || [],
     defaultSaleUnit: data.defaultSaleUnit || '',
     reorderLevel: data.reorderLevel || 0,
@@ -216,6 +284,8 @@ export const createItem = asyncHandler(async (req, res) => {
     prescriptionRequired: Boolean(data.prescriptionRequired),
     storageConditions: data.storageConditions || '',
     notes: data.notes || '',
+    minMarginPercent: data.minMarginPercent ?? null,   // ✅ Phase 2.5
+    maxDiscountPercent: data.maxDiscountPercent ?? null, // ✅ Phase 2.5
     isActive: true,
     createdBy: req.user._id,
   });
@@ -274,6 +344,7 @@ export const updateItem = asyncHandler(async (req, res) => {
     'category', 'barcode', 'registrationNumber', 'dosageForm', 'strength',
     'units', 'supportedUnits', 'defaultSaleUnit', 'reorderLevel', 'warehouse',
     'prescriptionRequired', 'storageConditions', 'notes', 'isActive',
+    'minMarginPercent', 'maxDiscountPercent',   // ✅ Phase 2.5
   ];
 
   for (const field of allowedFields) {
@@ -282,6 +353,8 @@ export const updateItem = asyncHandler(async (req, res) => {
         item[field] = undefined;
       } else if (field === 'warehouse' && updates[field] === '') {
         item[field] = null;
+      } else if (field === 'units') {
+        item[field] = sanitizeUnitBarcodes(updates[field]);   // ✅ إصلاح 409
       } else {
         item[field] = updates[field];
       }

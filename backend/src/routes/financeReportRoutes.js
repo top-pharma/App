@@ -10,6 +10,8 @@
  * - حُذف route /checks.
  */
 
+
+import express from 'express';
 import { Router } from 'express';
 
 import {
@@ -19,6 +21,7 @@ import {
   // ⚠️ 🅲: حُذف getChecksReport
   getExpensesReport,
   getIncomeSummaryReport,
+  getCreditReviewReport,
 } from '../controllers/financeReportController.js';
 import { requireAuth } from '../middlewares/authMiddleware.js';
 import { requirePermissions } from '../middlewares/rbacMiddleware.js';
@@ -37,5 +40,7 @@ router.get('/fund-balances', getFundBalancesReport);
 // ⚠️ 🅲: حُذف route /checks
 router.get('/expenses', getExpensesReport);
 router.get('/income-summary', getIncomeSummaryReport);
+// ✅ #8: مراجعة فعالية الحد الائتماني
+router.get('/credit-review', getCreditReviewReport);
 
 export default router;

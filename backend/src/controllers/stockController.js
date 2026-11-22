@@ -475,9 +475,21 @@ export const createStock = asyncHandler(async (req, res) => {
 export const updateStock = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const updates = req.body;
+
+  // 🚫 v10.13 (Hotfix 0.5): منع تعديل كمية المخزون مباشرة
+  //    الكمية تُعدَّل حصرياً عبر مستند ضبط المخزون (StockAdjustment) — تعديل #2
+  //    هذا يضمن Audit trail + قيد محاسبي + فصل صلاحيات
+  if (updates.quantity !== undefined) {
+    throw new AppError(
+      'لا يمكن تعديل كمية المخزون مباشرة عبر هذه النقطة. استخدم مستند ضبط المخزون (Stock Adjustment).',
+      400,
+      'QUANTITY_UPDATE_FORBIDDEN'
+    );
+  }
+
   const stock = await Stock.findById(id);
   if (!stock) throw new AppError('الدفعة غير موجودة.', 404, 'STOCK_NOT_FOUND');
-
+  
   const before = { quantity: stock.quantity, unitCost: stock.unitCost, unitPrice: stock.unitPrice, expiry: stock.expiry, isQuarantined: stock.isQuarantined };
 
   if (updates.isQuarantined === true && !updates.quarantineReason && !stock.quarantineReason) {
@@ -485,8 +497,8 @@ export const updateStock = asyncHandler(async (req, res) => {
   }
   if (updates.isQuarantined === false) stock.quarantineReason = '';
 
-  const allowedFields = ['productionDate', 'expiry', 'quantity', 'location', 'unitCost', 'unitPrice', 'isQuarantined', 'quarantineReason', 'notes'];
-  for (const field of allowedFields) {
+    // ✅ Hotfix 0.5: 'quantity' محذوفة — تُعدَّل عبر StockAdjustment فقط
+  const allowedFields = ['productionDate', 'expiry', 'location', 'unitCost', 'unitPrice', 'isQuarantined', 'quarantineReason', 'notes'];  for (const field of allowedFields) {
     if (updates[field] !== undefined) stock[field] = updates[field];
   }
   await stock.save();

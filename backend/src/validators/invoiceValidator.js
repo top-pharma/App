@@ -1,11 +1,11 @@
 /**
  * @file invoiceValidator.js
  * @description
- * مخططات Zod للتحقق من مدخلات فواتير المبيعات — Phase 2.5.
+ * مخططات Zod للتحقق من مدخلات فواتير المبيعات — Phase 2.5 + #3.
  *
- * ✅ 🅱 (2026-11-08):
- * - حذف `deliveryNote` من كل schemas (invoiceBaseSchema, createDraftInvoiceSchema,
- *   updateDraftInvoiceSchema, updateInvoiceSchema (omit), listInvoicesQuerySchema).
+ * ✅ v10.16 (2026-11-18) — #3 Installments:
+ * - إضافة installments[] + installmentsMode + installmentsIntervalDays + firstDueDate
+ * - إضافة registerInstallmentPaymentSchema (دفعة مخصصة لقصد)
  */
 
 import { z } from 'zod';
@@ -52,6 +52,14 @@ const discountSchema = z.object({
   freeItems: z.array(freeItemSchema).default([]),
 });
 
+/**
+ * ✅ #3: قسط مخصص (يُستخدم عند installmentsMode='custom').
+ */
+const customInstallmentSchema = z.object({
+  dueDate: dateSchema,
+  amount: z.coerce.number().min(0.0001, 'مبلغ القسط يجب أن يكون أكبر من صفر.'),
+});
+
 // ============================================================
 // الهيكل الأساسي
 // ============================================================
@@ -59,7 +67,6 @@ const discountSchema = z.object({
 const invoiceBaseSchema = z.object({
   pharmacy: objectIdSchema,
   salesRep: objectIdSchema,
-  // ⚠️ 🅱: حُذف `deliveryNote`
   warehouse: optionalObjectIdSchema,
   items: z.array(invoiceItemSchema).min(1, 'الفاتورة يجب أن تحتوي على بند واحد على الأقل.'),
   subtotal: nonNegativeNumberSchema(0),
@@ -70,6 +77,11 @@ const invoiceBaseSchema = z.object({
   paymentType: z.enum(['cash', 'credit', 'installments'], { errorMap: () => ({ message: 'نوع الدفع غير معتمد.' }) }),
   dueDate: optionalDateSchema,
   totalInstallments: z.coerce.number().int().min(0).default(0),
+  // ✅ #3: خيارات الأقساط
+  installmentsMode: z.enum(['equal', 'custom']).optional(),
+  installmentsIntervalDays: z.coerce.number().int().min(1).max(365).default(30).optional(),
+  firstDueDate: optionalDateSchema,
+  installments: z.array(customInstallmentSchema).optional(),
   paidAmount: nonNegativeNumberSchema(0),
   paymentMethod: z.string().trim().max(50).optional().or(z.literal('')),
   invoiceDate: optionalDateSchema,
@@ -83,14 +95,24 @@ const invoiceBaseSchema = z.object({
 export const createInvoiceSchema = invoiceBaseSchema
   .extend({
     overrideReason: optionalTextSchema(500),
+    creditOverrideReason: optionalTextSchema(500),
+    maxValueOverrideReason: optionalTextSchema(500),
   })
-  .refine((data) => data.paymentType === 'cash' || Boolean(data.dueDate), {
-    message: 'تاريخ الاستحقاق مطلوب للفواتير الآجلة أو بالأقساط.',
+  .refine((data) => data.paymentType === 'cash' || Boolean(data.dueDate) || data.paymentType === 'installments', {
+    message: 'تاريخ الاستحقاق مطلوب للفواتير الآجلة (credit). الفواتير بالأقساط لها جدول خاص.',
     path: ['dueDate'],
   })
   .refine(
-    (data) => data.paymentType !== 'installments' || (Number.isInteger(data.totalInstallments) && data.totalInstallments >= 2),
-    { message: 'الفواتير بالأقساط تتطلب عدد أقساط لا يقل عن 2.', path: ['totalInstallments'] }
+    (data) => {
+      if (data.paymentType !== 'installments') return true;
+      // Equal mode → totalInstallments >= 2
+      if (!data.installmentsMode || data.installmentsMode === 'equal') {
+        return Number.isInteger(data.totalInstallments) && data.totalInstallments >= 2;
+      }
+      // Custom mode → installments[] >= 2
+      return Array.isArray(data.installments) && data.installments.length >= 2;
+    },
+    { message: 'الفواتير بالأقساط تتطلب عدد أقساط ≥ 2 (أو قائمة أقساط مخصصة).', path: ['totalInstallments'] }
   )
   .refine(
     (data) => {
@@ -132,7 +154,17 @@ export const createInvoiceSchema = invoiceBaseSchema
   .refine((data) => (data.paidAmount || 0) <= (data.total || 0) + 0.01, {
     message: 'المبلغ المدفوع لا يمكن أن يتجاوز إجمالي الفاتورة.',
     path: ['paidAmount'],
-  });
+  })
+  // ✅ #3: للـ custom mode — مجموع الأقساط = الإجمالي
+  .refine(
+    (data) => {
+      if (data.paymentType !== 'installments' || data.installmentsMode !== 'custom') return true;
+      if (!Array.isArray(data.installments)) return false;
+      const sum = data.installments.reduce((s, i) => s + Number(i.amount || 0), 0);
+      return Math.abs(sum - (data.total || 0)) < 0.01;
+    },
+    { message: 'مجموع الأقساط يجب أن يطابق إجمالي الفاتورة.', path: ['installments'] }
+  );
 
 // ============================================================
 // إنشاء مسودة
@@ -141,7 +173,6 @@ export const createInvoiceSchema = invoiceBaseSchema
 export const createDraftInvoiceSchema = z.object({
   pharmacy: objectIdSchema,
   salesRep: objectIdSchema,
-  // ⚠️ 🅱: حُذف `deliveryNote`
   warehouse: objectIdSchema,
   items: z.array(invoiceItemSchema).min(1, 'المسودة يجب أن تحتوي على بند واحد على الأقل.'),
   discount: discountSchema.omit({ computedAmount: true, freeItems: true }).extend({ freeItems: z.array(freeItemSchema).default([]) }).optional(),
@@ -165,7 +196,6 @@ export const createDraftInvoiceSchema = z.object({
 export const updateDraftInvoiceSchema = z
   .object({
     salesRep: objectIdSchema.optional(),
-    // ⚠️ 🅱: حُذف `deliveryNote`
     warehouse: objectIdSchema.optional(),
     items: z.array(invoiceItemSchema).min(1).optional(),
     discount: discountSchema.omit({ computedAmount: true }).optional(),
@@ -188,18 +218,31 @@ export const finalizeInvoiceSchema = z
     paymentType: z.enum(['cash', 'credit', 'installments'], { errorMap: () => ({ message: 'نوع الدفع غير معتمد.' }) }),
     dueDate: optionalDateSchema,
     totalInstallments: z.coerce.number().int().min(0).default(0),
+    // ✅ #3
+    installmentsMode: z.enum(['equal', 'custom']).optional(),
+    installmentsIntervalDays: z.coerce.number().int().min(1).max(365).optional(),
+    firstDueDate: optionalDateSchema,
+    installments: z.array(customInstallmentSchema).optional(),
     paidAmount: nonNegativeNumberSchema(0),
     paymentMethod: z.string().trim().max(50).optional().or(z.literal('')),
     overrideReason: optionalTextSchema(500),
+    creditOverrideReason: optionalTextSchema(500),
+    maxValueOverrideReason: optionalTextSchema(500),
     notes: optionalTextSchema(1000),
   })
-  .refine((data) => data.paymentType === 'cash' || Boolean(data.dueDate), {
+  .refine((data) => data.paymentType === 'cash' || Boolean(data.dueDate) || data.paymentType === 'installments', {
     message: 'تاريخ الاستحقاق مطلوب للفواتير الآجلة أو بالأقساط.',
     path: ['dueDate'],
   })
   .refine(
-    (data) => data.paymentType !== 'installments' || (Number.isInteger(data.totalInstallments) && data.totalInstallments >= 2),
-    { message: 'الفواتير بالأقساط تتطلب عدد أقساط لا يقل عن 2.', path: ['totalInstallments'] }
+    (data) => {
+      if (data.paymentType !== 'installments') return true;
+      if (!data.installmentsMode || data.installmentsMode === 'equal') {
+        return Number.isInteger(data.totalInstallments) && data.totalInstallments >= 2;
+      }
+      return Array.isArray(data.installments) && data.installments.length >= 2;
+    },
+    { message: 'الفواتير بالأقساط تتطلب عدد أقساط ≥ 2 (أو قائمة أقساط مخصصة).', path: ['totalInstallments'] }
   );
 
 // ============================================================
@@ -207,7 +250,7 @@ export const finalizeInvoiceSchema = z
 // ============================================================
 
 export const updateInvoiceSchema = invoiceBaseSchema
-  .omit({ pharmacy: true, salesRep: true, warehouse: true, paymentType: true, totalInstallments: true, paidAmount: true })
+  .omit({ pharmacy: true, salesRep: true, warehouse: true, paymentType: true, totalInstallments: true, paidAmount: true, installments: true, installmentsMode: true, installmentsIntervalDays: true, firstDueDate: true })
   .partial()
   .refine((data) => Object.keys(data).length > 0, { message: 'لا توجد حقول للتعديل.' });
 
@@ -221,16 +264,16 @@ export const listInvoicesQuerySchema = z.object({
   search: z.string().trim().max(100).optional(),
   pharmacy: optionalObjectIdSchema,
   salesRep: optionalObjectIdSchema,
-  // ⚠️ 🅱: حُذف `deliveryNote`
   warehouse: optionalObjectIdSchema,
   status: z.enum(['draft', 'pending', 'paid', 'partial', 'overdue', 'cancelled']).optional(),
   paymentType: z.enum(['cash', 'credit', 'installments']).optional(),
   overdue: queryBooleanSchema,
   unpaid: queryBooleanSchema,
+  dueSoon: queryBooleanSchema,      // ✅ #7 — للـ Dashboard
   hasReturns: queryBooleanSchema,
   isDraft: queryBooleanSchema,
   hasPriceOverride: queryBooleanSchema,
-  deliveryStatus: z.enum(['pending', 'delivered', 'returned']).optional(),  // ✅ 🅱: جديد
+  hasInstallments: queryBooleanSchema,  // ✅ #3 — فلتر للفواتير بالأقساط
   dateFrom: optionalDateSchema,
   dateTo: optionalDateSchema,
   sortBy: z.enum(['createdAt', 'invoiceDate', 'total', 'paidAmount', 'remainingAmount', 'dueDate']).default('invoiceDate'),
@@ -245,15 +288,18 @@ export const cancelInvoiceSchema = z.object({
   cancelReason: z.string({ required_error: 'سبب الإلغاء مطلوب.' }).trim().min(2, 'سبب الإلغاء قصير جداً.').max(500, 'سبب الإلغاء طويل جداً.'),
 });
 
+/**
+ * ✅ #3: مخطط الدفع (يدعم installmentIndex).
+ */
 export const registerPaymentSchema = z.object({
   amount: z.coerce.number().min(0.0001, 'المبلغ يجب أن يكون أكبر من صفر.'),
-  paymentMethod: z.enum(['cash', 'bank', 'check'], { errorMap: () => ({ message: 'طريقة الدفع غير معتمدة.' }) }),
-  cashFund: optionalObjectIdSchema,
-  bankAccount: optionalObjectIdSchema,
-  checkId: optionalObjectIdSchema,
+  paymentMethod: z.enum(['cash', 'bank'], { errorMap: () => ({ message: 'طريقة الدفع غير معتمدة.' }) }),
+  cashFundId: optionalObjectIdSchema,
+  bankAccountId: optionalObjectIdSchema,
+  installmentIndex: z.coerce.number().int().positive().optional(),  // ✅ #3
+  notes: optionalTextSchema(500),
   externalReference: z.string().trim().max(100).optional().or(z.literal('')),
   paidAt: optionalDateSchema,
-  notes: optionalTextSchema(500),
 });
 
 export const invoiceIdParamsSchema = z.object({
@@ -261,16 +307,7 @@ export const invoiceIdParamsSchema = z.object({
 });
 
 // ============================================================
-// ✅ 🅱: تعليم التسليم (جديد)
-// ============================================================
-
-export const markDeliveredSchema = z.object({
-  receivedBy: z.string().trim().max(100).optional().or(z.literal('')),
-  signature: z.string().max(200000).optional().or(z.literal('')),  // Data URL
-});
-
-// ============================================================
-// تصدير موحّد
+// تصدير موحد
 // ============================================================
 
 export default {
@@ -283,5 +320,4 @@ export default {
   cancelInvoiceSchema,
   registerPaymentSchema,
   invoiceIdParamsSchema,
-  markDeliveredSchema,  // ✅ 🅱
 };

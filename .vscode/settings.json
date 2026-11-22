@@ -1,0 +1,5 @@
+{
+  "eslint.validate": ["javascript"],
+  "eslint.run": "onType",
+  "editor.codeActionsOnSave": { "source.fixAll.eslint": "explicit" }
+}

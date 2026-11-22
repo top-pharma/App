@@ -1,14 +1,11 @@
 /**
  * @file Role.js
  * @description
- * نموذج الدور (Role) — 6 أدوار + 67 صلاحية دقيقة.
+ * نموذج الدور (Role) — 6 أدوار + 69 صلاحية دقيقة.
  *
- * ✅ v10.9 (2026-11-16):
- * - إضافة 5 صلاحيات sales_rep_transactions.* (view, create, approve, pay, cancel).
- * - admin: كل الصلاحيات.
- * - accountant: كل sales_rep_transactions.*
- * - sales_rep: view فقط (ليرى حركاته).
- * - hr_manager / storekeeper / pharmacy: لا.
+ * ✅ v10.14 (2026-11-18) — تكامل مع التعديلات التسعة:
+ * - #8: + invoices.override_credit_limit + invoices.override_max_value
+ * - accountant: + الصلاحيتان الجديدتان (لتجاوز حد الائتمان / سقف الفاتورة)
  */
 
 import mongoose from 'mongoose';
@@ -16,7 +13,7 @@ import mongoose from 'mongoose';
 const { Schema, model } = mongoose;
 
 /**
- * جميع الصلاحيات المعروفة في النظام (67 صلاحية).
+ * جميع الصلاحيات المعروفة في النظام (69 صلاحية).
  */
 export const ALL_PERMISSIONS = Object.freeze([
   // ─── المستخدمون (5) ───
@@ -42,9 +39,13 @@ export const ALL_PERMISSIONS = Object.freeze([
 
   // ─── المخزون / الدفعات (4) ───
   'stocks.view', 'stocks.create', 'stocks.update', 'stocks.adjust',
-
-  // ─── الفواتير (5) ───
+  // ✅ #2: جرد المخازن (8 صلاحيات)
+  'stock_adjustments.view', 'stock_adjustments.create', 'stock_adjustments.approve', 'stock_adjustments.reject',
+  'stocktakes.view', 'stocktakes.create', 'stocktakes.count', 'stocktakes.complete',
+  // ─── الفواتير (7) ───
   'invoices.view', 'invoices.create', 'invoices.update', 'invoices.cancel', 'invoices.override_price_limit',
+  'invoices.override_credit_limit',   // ✅ #8 — تجاوز حد ائتمان العميل (بموافقة + سبب)
+  'invoices.override_max_value',      // ✅ #8 — تجاوز سقف قيمة الفاتورة (بموافقة + سبب)
 
   // ─── مرتجعات العملاء (4) ───
   'customer_returns.view', 'customer_returns.create', 'customer_returns.approve', 'customer_returns.reject',
@@ -172,12 +173,14 @@ export const DEFAULT_ROLES = Object.freeze([
       'purchase_receipts.view', 'purchase_receipts.create', 'purchase_receipts.confirm',
       'supplier_returns.view', 'supplier_returns.create',
       'notifications.view',
+            'stock_adjustments.view', 'stock_adjustments.create',
+      'stocktakes.view', 'stocktakes.create', 'stocktakes.count', 'stocktakes.complete',
     ],
   },
   {
     code: 'accountant',
     name: 'محاسب',
-    description: 'المالية + الفواتير + تجاوز الأسعار + حركات المناديب',
+    description: 'المالية + الفواتير + تجاوز الأسعار + تجاوز الائتمان + حركات المناديب',
     isSystem: true,
     permissions: [
       'categories.view',
@@ -187,6 +190,9 @@ export const DEFAULT_ROLES = Object.freeze([
       'customers.view', 'customers.update',
       'stocks.view',
       'invoices.view', 'invoices.create', 'invoices.update', 'invoices.cancel', 'invoices.override_price_limit',
+      // ✅ #8: تجاوز الائتمان + سقف الفاتورة
+      'invoices.override_credit_limit',
+      'invoices.override_max_value',
       'customer_returns.view', 'customer_returns.approve', 'customer_returns.reject',
       'supplier_returns.view',
       'purchase_receipts.view',
@@ -204,6 +210,8 @@ export const DEFAULT_ROLES = Object.freeze([
       'sales_rep_transactions.approve',
       'sales_rep_transactions.pay',
       'sales_rep_transactions.cancel',
+            'stock_adjustments.view', 'stock_adjustments.approve', 'stock_adjustments.reject',
+      'stocktakes.view',
     ],
   },
   {
@@ -255,4 +263,4 @@ export const DEFAULT_ROLES = Object.freeze([
 
 export const Role = model('Role', roleSchema);
 
-export default Role;
+export default Role; 

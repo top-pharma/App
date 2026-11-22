@@ -79,6 +79,76 @@ export async function exportFinanceReport(reportName, format, params = {}) {
   return { blob: response.data, filename };
 }
 
+/* ─────────────────────────────────────────────────────────────
+ * ✅ #1: قائمة أسعار الأصناف (Price List)
+ * ───────────────────────────────────────────────────────────── */
+
+/**
+ * جلب قائمة أسعار الأصناف.
+ * @param {Object} params — { category, manufacturer, search, isActive }
+ * @returns {Promise<{lines, totals, generatedAt}>}
+ */
+export async function getPriceListReport(params = {}) {
+  const { data } = await axiosInstance.get('/reports/price-list', { params });
+  return data.data;
+}
+
+/**
+ * تصدير قائمة الأسعار.
+ * @param {'pdf'|'xlsx'} format
+ * @param {Object} params
+ * @returns {Promise<{blob, filename}>}
+ */
+export async function exportPriceListReport(format, params = {}) {
+  const response = await axiosInstance.get('/reports/price-list', {
+    params: { ...params, format },
+    responseType: 'blob',
+  });
+
+  const cd = response.headers?.['content-disposition'] || '';
+  let filename = `price-list.${format}`;
+  const m = cd.match(/filename="?([^"]+)"?/);
+  if (m && m[1]) filename = decodeURIComponent(m[1]);
+
+  return { blob: response.data, filename };
+}
+
+/* ─────────────────────────────────────────────────────────────
+ * ✅ #5: حركة صنف (Item Movement)
+ * ───────────────────────────────────────────────────────────── */
+
+/**
+ * جلب تقرير حركة صنف.
+ * @param {string} itemId
+ * @param {Object} params — { from, to, batch, type }
+ * @returns {Promise<{item, movements, byBatch, batchPharmacies, totals}>}
+ */
+export async function getItemMovementReport(itemId, params = {}) {
+  const { data } = await axiosInstance.get(`/reports/item-movement/${itemId}`, { params });
+  return data.data;
+}
+
+/**
+ * تصدير تقرير حركة صنف.
+ * @param {string} itemId
+ * @param {'pdf'|'xlsx'} format
+ * @param {Object} params
+ * @returns {Promise<{blob, filename}>}
+ */
+export async function exportItemMovementReport(itemId, format, params = {}) {
+  const response = await axiosInstance.get(`/reports/item-movement/${itemId}`, {
+    params: { ...params, format },
+    responseType: 'blob',
+  });
+
+  const cd = response.headers?.['content-disposition'] || '';
+  let filename = `item-movement.${format}`;
+  const m = cd.match(/filename="?([^"]+)"?/);
+  if (m && m[1]) filename = decodeURIComponent(m[1]);
+
+  return { blob: response.data, filename };
+}
+
 export default {
   getTrialBalance,
   getCashTransactions,
@@ -86,4 +156,9 @@ export default {
   getExpenses,
   getIncomeSummary,
   exportFinanceReport,
+  // ✅ #1 + #5
+  getPriceListReport,
+  exportPriceListReport,
+  getItemMovementReport,
+  exportItemMovementReport,
 };

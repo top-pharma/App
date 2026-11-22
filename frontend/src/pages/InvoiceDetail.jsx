@@ -1,17 +1,18 @@
 /**
  * @file InvoiceDetailPage.jsx
- * @description صفحة تفاصيل الفاتورة — Phase 2.5.
+ * @description صفحة تفاصيل الفاتورة — Phase 2.5 + Dynamic Company (v11.0).
  *
- * ✅ 🅳 (2026-11-09):
- * - سجل الدفعات: جلب CashTransaction (referenceType='invoice', referenceId=invoiceId)
- *   وعرضها كقائمة (بدل الدفعة الواحدة).
+ * ✅ v11.0 (2026-11-22):
+ * - بيانات الشركة (اسم، هاتف، شعار) تُجلب من Settings ديناميكياً.
+ * - بيانات البنك تُجلب من BankAccount (getActiveBankAccount).
+ * - إزالة hardcoded company object.
  */
 
 import { useCallback, useEffect, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight, Printer, Banknote, XCircle, FileText, User, Calendar,
-  AlertCircle, CheckCircle2, Clock, Ban, FileEdit, Send,
+  AlertCircle, CheckCircle2, Clock, Ban, FileEdit, Send, CalendarClock,
 } from 'lucide-react';
 
 import { useAuth } from '../hooks/useAuth.js';
@@ -19,6 +20,8 @@ import { useInvoices } from '../hooks/useInvoices.js';
 import { useToast } from '../hooks/useToast.js';
 import * as invoicesAPI from '../api/invoicesAPI.js';
 import * as cashTransactionsAPI from '../api/cashTransactionsAPI.js';
+import * as settingsAPI from '../api/settingsAPI.js';            // ✅ جديد
+import * as bankAccountsAPI from '../api/bankAccountsAPI.js';    // ✅ جديد
 
 import Button from '../components/UI/Button.jsx';
 import Card from '../components/UI/Card.jsx';
@@ -30,6 +33,18 @@ import InvoiceForm from '../components/Sales/InvoiceForm.jsx';
 
 import { formatCurrency, formatDate } from '../utils/formatters.js';
 import { PAYMENT_TYPE_LABELS_AR } from '../utils/constants.js';
+
+const DEFAULT_COMPANY = {
+  name: 'شركة توب فارما التجارية لتوزيع الأدوية',
+  subtitle: 'أدوية - مستلزمات طبية - كوزمتك',
+  phone: '+249 123 456 789',
+  email: 'info@toppharma.sd',
+  address: 'الخرطوم - السودان',
+  logoUrl: '/logo.png',
+  bankName: '',
+  bankAccount: '',
+  bankAccountName: '',
+};
 
 function StatusBadge({ status }) {
   const map = {
@@ -73,11 +88,13 @@ function InvoiceDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // ✅ 🅳: حالة سجل الدفعات
+  // ✅ v11.0: dynamic company + bank
+  const [company, setCompany] = useState(DEFAULT_COMPANY);
+
   const [payments, setPayments] = useState([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
+  const [installmentsData, setInstallmentsData] = useState(null);
 
-  // Modals
   const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [isPayOpen, setIsPayOpen] = useState(false);
   const [isCancelOpen, setIsCancelOpen] = useState(false);
@@ -85,20 +102,47 @@ function InvoiceDetailPage() {
   const [isFinalizeOpen, setIsFinalizeOpen] = useState(false);
   const [isProcessing, setIsProcessing] = useState(false);
 
-  // Payment form
   const [paymentAmount, setPaymentAmount] = useState('');
   const [paymentMethod, setPaymentMethod] = useState('cash');
   const [paymentNotes, setPaymentNotes] = useState('');
-
-  // Cancel form
   const [cancelReason, setCancelReason] = useState('');
-
-  // Finalize form (for drafts)
   const [fPaymentType, setFPaymentType] = useState('cash');
   const [fDueDate, setFDueDate] = useState('');
   const [fTotalInstallments, setFTotalInstallments] = useState('2');
   const [fPaidAmount, setFPaidAmount] = useState('0');
   const [fPaymentMethod, setFPaymentMethod] = useState('cash');
+
+  // ✅ v11.0: جلب Settings + BankAccount — مرة واحدة
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const [settingsRes, bankRes] = await Promise.allSettled([
+          settingsAPI.getSettings(),
+          bankAccountsAPI.getActiveBankAccount(),
+        ]);
+        if (cancelled) return;
+
+        const settings = settingsRes.status === 'fulfilled' ? settingsRes.value : null;
+        const bank = bankRes.status === 'fulfilled' ? bankRes.value : null;
+
+        setCompany({
+          name: settings?.company?.name || DEFAULT_COMPANY.name,
+          subtitle: settings?.company?.subtitle || DEFAULT_COMPANY.subtitle,
+          phone: settings?.company?.phone || DEFAULT_COMPANY.phone,
+          email: settings?.company?.email || DEFAULT_COMPANY.email,
+          address: settings?.company?.address || DEFAULT_COMPANY.address,
+          logoUrl: settings?.company?.logoUrl || DEFAULT_COMPANY.logoUrl,
+          bankName: bank?.bankName || '',
+          bankAccount: bank?.accountNumber || '',
+          bankAccountName: bank?.name || settings?.company?.name || DEFAULT_COMPANY.name,
+        });
+      } catch {
+        // keep DEFAULT_COMPANY
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
 
   const loadInvoice = useCallback(async () => {
     setLoading(true);
@@ -106,7 +150,6 @@ function InvoiceDetailPage() {
     try {
       const data = await invoicesAPI.getInvoice(id);
       setInvoice(data);
-      // Auto-open finalize if URL says so
       if (data.status === 'draft' && searchParams.get('finalize') === '1') {
         setIsFinalizeOpen(true);
       }
@@ -119,7 +162,6 @@ function InvoiceDetailPage() {
 
   useEffect(() => { loadInvoice(); }, [loadInvoice]);
 
-  // ✅ 🅳: جلب الدفعات (CashTransaction) عند تحميل الفاتورة
   const loadPayments = useCallback(async () => {
     if (!invoice || invoice.status === 'draft' || invoice.status === 'cancelled') {
       setPayments([]);
@@ -132,7 +174,6 @@ function InvoiceDetailPage() {
         referenceId: invoice._id || id,
         limit: 100,
       });
-      // ✅ getCashTransactions يُرجع { success, data, pagination } — نأخذ data
       const list = Array.isArray(result?.data)
         ? result.data
         : Array.isArray(result)
@@ -150,9 +191,25 @@ function InvoiceDetailPage() {
     if (invoice) loadPayments();
   }, [invoice, loadPayments]);
 
-  // ═══════════════════════════════════════════════
-  // Actions
-  // ═══════════════════════════════════════════════
+  useEffect(() => {
+    const load = async () => {
+      if (!invoice || invoice.paymentType !== 'installments') {
+        setInstallmentsData(null);
+        return;
+      }
+      try {
+        const api = await import('../api/installmentsAPI.js');
+        const data = await api.getInstallmentsDue(invoice._id || id);
+        setInstallmentsData(data);
+      } catch {
+        setInstallmentsData(null);
+      }
+    };
+    load();
+  }, [invoice, id]);
+
+  const [selectedInstallmentIndex, setSelectedInstallmentIndex] = useState(null);
+  const [paymentCashFundId, setPaymentCashFundId] = useState('');
 
   const handleRegisterPayment = async () => {
     const amount = Number(paymentAmount);
@@ -160,14 +217,27 @@ function InvoiceDetailPage() {
     if (amount > (invoice?.remainingAmount || 0)) { toast.error('يتجاوز المتبقي.'); return; }
 
     setIsProcessing(true);
-    const r = await registerPayment(id, { amount, paymentMethod, notes: paymentNotes });
+    const r = await registerPayment(id, {
+      amount,
+      paymentMethod,
+      cashFundId: paymentCashFundId || null,
+      installmentIndex: selectedInstallmentIndex || null,
+      notes: paymentNotes,
+    });
     setIsProcessing(false);
     if (r.success) {
       toast.success('تم تسجيل الدفعة.');
       setIsPayOpen(false);
-      setPaymentAmount(''); setPaymentNotes('');
+      setPaymentAmount(''); setPaymentNotes(''); setSelectedInstallmentIndex(null);
       loadInvoice();
       loadPayments();
+      if (invoice.paymentType === 'installments') {
+        try {
+          const api = await import('../api/installmentsAPI.js');
+          const data = await api.getInstallmentsDue(invoice._id || id);
+          setInstallmentsData(data);
+        } catch { /* ignore */ }
+      }
     } else { toast.error(r.error); }
   };
 
@@ -189,7 +259,6 @@ function InvoiceDetailPage() {
       const n = parseInt(fTotalInstallments, 10);
       if (!Number.isInteger(n) || n < 2) { toast.error('عدد الأقساط ≥ 2.'); return; }
     }
-
     const paid = fPaymentType === 'cash' ? invoice.total : parseFloat(fPaidAmount) || 0;
     if (paid > invoice.total + 0.01) { toast.error('المدفوع أكبر من الإجمالي.'); return; }
 
@@ -286,7 +355,6 @@ function InvoiceDetailPage() {
         </div>
       </div>
 
-      {/* Draft warning */}
       {isDraft && (
         <div className="bg-info-50 border border-info-200 rounded-lg p-3 text-sm text-info-800 flex items-start gap-2">
           <FileEdit size={18} className="flex-shrink-0 mt-0.5" />
@@ -296,7 +364,6 @@ function InvoiceDetailPage() {
         </div>
       )}
 
-      {/* Info cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
         <Card title="الصيدلية" icon={User}>
           <p className="font-bold text-neutral-900">{invoice.pharmacy?.name}</p>
@@ -322,7 +389,6 @@ function InvoiceDetailPage() {
         </Card>
       </div>
 
-      {/* Items */}
       <Card title="بنود الفاتورة" noPadding>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
@@ -357,9 +423,7 @@ function InvoiceDetailPage() {
         </div>
       </Card>
 
-      {/* Financial summary */}
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {/* ✅ 🅳: سجل الدفعات — قائمة كاملة */}
         <Card title="سجل الدفعات">
           {invoice.status === 'cancelled' ? (
             <div className="text-center py-6 text-neutral-500 text-sm">الفاتورة ملغاة.</div>
@@ -375,14 +439,12 @@ function InvoiceDetailPage() {
                 <div
                   key={p._id || idx}
                   className={`p-3 rounded-md border ${p.isReversed
-                      ? 'bg-neutral-50 border-neutral-200 opacity-60'
-                      : 'bg-success-50 border-success-200'
+                    ? 'bg-neutral-50 border-neutral-200 opacity-60'
+                    : 'bg-success-50 border-success-200'
                     }`}
                 >
                   <div className="flex items-center justify-between mb-2">
-                    <span className="text-xs font-bold text-neutral-700">
-                      دفعة #{idx + 1}
-                    </span>
+                    <span className="text-xs font-bold text-neutral-700">دفعة #{idx + 1}</span>
                     <span className={`text-xs font-bold ${p.isReversed ? 'text-neutral-500' : 'text-success-700'}`}>
                       {p.isReversed ? 'مُعكسة' : 'نشطة'}
                     </span>
@@ -398,9 +460,7 @@ function InvoiceDetailPage() {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-neutral-600">الطريقة</span>
-                      <span className="text-neutral-900">
-                        {p.method === 'cash' ? 'نقدي' : 'بنكي'}
-                      </span>
+                      <span className="text-neutral-900">{p.method === 'cash' ? 'نقدي' : 'بنكي'}</span>
                     </div>
                     {p.description && (
                       <div className="flex justify-between">
@@ -453,30 +513,105 @@ function InvoiceDetailPage() {
             )}
           </div>
         </Card>
+
+        {installmentsData && installmentsData.installments.length > 0 && (
+          <Card title="جدول الأقساط" icon={CalendarClock}>
+            <div className="mb-3 grid grid-cols-2 md:grid-cols-4 gap-2 text-xs">
+              <div className="bg-neutral-50 rounded p-2">
+                <p className="text-neutral-500">إجمالي الأقساط</p>
+                <p className="font-bold numeric">{installmentsData.summary.totalInstallments}</p>
+              </div>
+              <div className="bg-success-50 rounded p-2">
+                <p className="text-success-700">مدفوعة</p>
+                <p className="font-bold numeric text-success-800">{installmentsData.summary.paidCount}</p>
+              </div>
+              <div className="bg-warning-50 rounded p-2">
+                <p className="text-warning-700">متبقية</p>
+                <p className="font-bold numeric text-warning-800">{installmentsData.summary.pendingCount}</p>
+              </div>
+              <div className="bg-danger-50 rounded p-2">
+                <p className="text-danger-700">متأخرة</p>
+                <p className="font-bold numeric text-danger-800">{installmentsData.summary.overdueCount}</p>
+              </div>
+            </div>
+
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead className="bg-neutral-50 border-b border-neutral-200">
+                  <tr>
+                    <th className="px-3 py-2 text-center text-xs font-bold">#</th>
+                    <th className="px-3 py-2 text-center text-xs font-bold">الاستحقاق</th>
+                    <th className="px-3 py-2 text-left text-xs font-bold">المبلغ</th>
+                    <th className="px-3 py-2 text-left text-xs font-bold">المدفوع</th>
+                    <th className="px-3 py-2 text-left text-xs font-bold">المتبقي</th>
+                    <th className="px-3 py-2 text-center text-xs font-bold">الحالة</th>
+                    <th className="px-3 py-2 text-center text-xs font-bold">الأيام</th>
+                    <th className="px-3 py-2 text-center text-xs font-bold">إجراء</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-neutral-100">
+                  {installmentsData.installments.map((inst) => (
+                    <tr key={inst.index} className={inst.isOverdue ? 'bg-danger-50/50' : ''}>
+                      <td className="px-3 py-2 text-center font-bold">{inst.index}</td>
+                      <td className="px-3 py-2 text-center text-xs">{formatDate(inst.dueDate)}</td>
+                      <td className="px-3 py-2 text-left numeric">{formatCurrency(inst.amount, false)}</td>
+                      <td className="px-3 py-2 text-left numeric text-success-700">{formatCurrency(inst.paidAmount, false)}</td>
+                      <td className="px-3 py-2 text-left numeric font-bold text-danger-700">
+                        {formatCurrency(inst.amount - inst.paidAmount, false)}
+                      </td>
+                      <td className="px-3 py-2 text-center">
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${inst.status === 'paid' ? 'bg-success-100 text-success-800' :
+                            inst.isOverdue ? 'bg-danger-100 text-danger-800' :
+                              inst.status === 'partial' ? 'bg-info-100 text-info-800' :
+                                'bg-neutral-100 text-neutral-700'
+                          }`}>
+                          {inst.status === 'paid' ? 'مدفوع' :
+                            inst.isOverdue ? 'متأخر' :
+                              inst.status === 'partial' ? 'جزئي' : 'معلق'}
+                        </span>
+                      </td>
+                      <td className="px-3 py-2 text-center text-xs">
+                        {inst.status === 'paid' ? '—' : (
+                          inst.daysUntilDue < 0
+                            ? <span className="text-danger-700 font-bold">متأخر {Math.abs(inst.daysUntilDue)}</span>
+                            : <span className={inst.daysUntilDue <= 7 ? 'text-warning-700 font-bold' : 'text-neutral-600'}>
+                              {inst.daysUntilDue}
+                            </span>
+                        )}
+                      </td>
+                      <td className="px-3 py-2 text-center">
+                        {inst.status !== 'paid' && invoice.status !== 'cancelled' && (isAdmin || isAccountant) && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSelectedInstallmentIndex(inst.index);
+                              setPaymentAmount(String(inst.amount - inst.paidAmount));
+                              setIsPayOpen(true);
+                            }}
+                            className="text-xs text-primary-700 hover:text-primary-900 font-medium"
+                          >
+                            دفع
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Card>
+        )}
       </div>
 
-      {/* ═══ Modals ═══ */}
-
-      {/* Print */}
+      {/* ✅ v11.0: InvoicePrint مع company ديناميكي */}
       {isPrintOpen && (
         <InvoicePrint
           invoice={invoice}
-          company={{
-            name: 'شركة توب فارمة التجارية لتوزيع الأدوية',
-            subtitle: 'أدوية - مستلزمات طبية - كوزمتك',
-            phone: '+249 123 456 789',
-            email: 'info@toppharma.sd',
-            address: 'الخرطوم - السودان',
-            bankName: 'بنك الخرطوم',
-            bankAccount: '1234567890',
-            bankAccountName: 'شركة توب فارمة التجارية لتوزيع الأدوية',
-            logoUrl: '/logo.png',
-          }}
+          company={company}
           onClose={() => setIsPrintOpen(false)}
         />
       )}
 
-      {/* Edit draft modal */}
       <Modal isOpen={isEditDraftOpen} onClose={() => setIsEditDraftOpen(false)}
         title="تعديل المسودة" size="full" closeOnOverlay={false}>
         <InvoiceForm
@@ -487,7 +622,6 @@ function InvoiceDetailPage() {
         />
       </Modal>
 
-      {/* Finalize modal */}
       <Modal isOpen={isFinalizeOpen} onClose={() => setIsFinalizeOpen(false)}
         title="اعتماد الفاتورة وتحديد الدفع"
         size="md"
@@ -551,7 +685,6 @@ function InvoiceDetailPage() {
         </div>
       </Modal>
 
-      {/* Register payment modal (final invoices) */}
       <Modal isOpen={isPayOpen} onClose={() => setIsPayOpen(false)}
         title="تسجيل دفعة" size="md"
         footer={
@@ -569,6 +702,34 @@ function InvoiceDetailPage() {
           <Input label="المبلغ" type="number" value={paymentAmount}
             onChange={(e) => setPaymentAmount(e.target.value)}
             min="0" step="0.01" max={invoice.remainingAmount} />
+          {installmentsData && installmentsData.installments.filter(i => i.status !== 'paid').length > 0 && (
+            <div>
+              <label className="block mb-1.5 text-sm font-medium text-neutral-700">
+                القسط (اختياري — اتركه فارغاً للتوزيع التلقائي)
+              </label>
+              <select
+                value={selectedInstallmentIndex || ''}
+                onChange={(e) => {
+                  const val = e.target.value ? Number(e.target.value) : null;
+                  setSelectedInstallmentIndex(val);
+                  if (val) {
+                    const inst = installmentsData.installments.find(i => i.index === val);
+                    if (inst) setPaymentAmount(String(inst.amount - inst.paidAmount));
+                  }
+                }}
+                className="w-full px-3 py-2 rounded-md border border-neutral-300 text-sm"
+              >
+                <option value="">— توزيع تلقائي (الأقدم أولاً) —</option>
+                {installmentsData.installments
+                  .filter(i => i.status !== 'paid')
+                  .map(i => (
+                    <option key={i.index} value={i.index}>
+                      قسط {i.index} — متبقي {formatCurrency(i.amount - i.paidAmount, false)} — {formatDate(i.dueDate)}
+                    </option>
+                  ))}
+              </select>
+            </div>
+          )}
           <div>
             <label className="block mb-1.5 text-sm font-medium text-neutral-700">طريقة الدفع</label>
             <select value={paymentMethod}
@@ -589,7 +750,6 @@ function InvoiceDetailPage() {
         </div>
       </Modal>
 
-      {/* Cancel modal */}
       <Modal isOpen={isCancelOpen} onClose={() => setIsCancelOpen(false)}
         title="إلغاء الفاتورة" size="md"
         footer={

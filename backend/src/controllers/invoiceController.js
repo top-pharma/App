@@ -372,7 +372,14 @@ export const updateInvoice = async (req, res, next) => {
  */
 export const registerPayment = async (req, res, next) => {
   try {
-    const { amount, paymentMethod, cashFundId, bankAccountId } = req.body;
+    const {
+      amount,
+      paymentMethod,
+      cashFundId,
+      bankAccountId,
+      installmentIndex,  // ✅ #3
+      notes,             // ✅ #3
+    } = req.body;
 
     if (!amount || amount <= 0) {
       throw new AppError('المبلغ مطلوب وأكبر من صفر', 400, 'INVALID_AMOUNT');
@@ -384,8 +391,10 @@ export const registerPayment = async (req, res, next) => {
       paymentMethod: paymentMethod || 'cash',
       cashFundId: cashFundId || null,
       bankAccountId: bankAccountId || null,
+      installmentIndex: installmentIndex || null,   // ✅ #3
+      notes: notes || '',                            // ✅ #3
       user: req.user,
-      req,
+      req,                                           // ✅ #9 — لـ commissionService
     });
 
     res.status(200).json({
@@ -417,6 +426,67 @@ export const cancelInvoice = async (req, res, next) => {
       success: true,
       message: 'تم إلغاء الفاتورة',
       data: invoice,
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+/**
+ * ✅ #3: GET /api/invoices/:id/installments-due
+ * يُرجع الأقساط المستحقة (غير مدفوعة) لفاتورة محددة.
+ */
+export const getInstallmentsDue = async (req, res, next) => {
+  try {
+    const invoice = await Invoice.findById(req.params.id)
+      .select('invoiceNumber total paidAmount remainingAmount paymentType installments pharmacy')
+      .populate('pharmacy', 'name phone')
+      .lean();
+
+    if (!invoice) {
+      throw new AppError('الفاتورة غير موجودة', 404, 'INVOICE_NOT_FOUND');
+    }
+
+    if (invoice.paymentType !== 'installments') {
+      throw new AppError('هذه الفاتورة ليست بالأقساط', 400, 'NOT_INSTALLMENT_INVOICE');
+    }
+
+    const now = new Date();
+    const installments = (invoice.installments || []).map((inst) => {
+      const dueDate = new Date(inst.dueDate);
+      const daysUntilDue = Math.ceil((dueDate.getTime() - now.getTime()) / 86400000);
+      const isOverdue = inst.status !== 'paid' && dueDate < now;
+      return {
+        ...inst,
+        daysUntilDue,
+        isOverdue,
+      };
+    });
+
+    const pending = installments.filter((i) => i.status !== 'paid');
+    const totalPending = pending.reduce((s, i) => s + (i.amount - i.paidAmount), 0);
+    const overdue = pending.filter((i) => i.isOverdue);
+
+    res.status(200).json({
+      success: true,
+      data: {
+        invoice: {
+          _id: invoice._id,
+          invoiceNumber: invoice.invoiceNumber,
+          pharmacyName: invoice.pharmacy?.name || '—',
+          total: invoice.total,
+          paidAmount: invoice.paidAmount,
+          remainingAmount: invoice.remainingAmount,
+        },
+        installments,
+        summary: {
+          totalInstallments: installments.length,
+          paidCount: installments.filter((i) => i.status === 'paid').length,
+          pendingCount: pending.length,
+          overdueCount: overdue.length,
+          totalPendingAmount: Math.round((totalPending + Number.EPSILON) * 100) / 100,
+        },
+      },
     });
   } catch (error) {
     next(error);

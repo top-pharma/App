@@ -29,6 +29,7 @@ import Supplier from '../models/Supplier.js';
 import cashService from '../services/cashService.js';
 import accountingService from '../services/accountingService.js';
 import { returnStock } from '../services/stockService.js';
+import Settings from '../models/Settings.js';  
 import { AppError } from '../middlewares/errorMiddleware.js';
 import { logAuditEvent } from '../middlewares/auditLogMiddleware.js';
 import { AUDIT_ACTIONS } from '../utils/constants.js';
@@ -91,7 +92,7 @@ const generateReceiptNumber = async () => {
  * يدعم `itemId` أو `item`.
  */
 const normalizeItem = (it) => ({
-  item: it.itemId || it.item,                         // ✅ Model: item (لا itemId)
+  item: it.itemId || it.item,
   batch: (it.batch || '').trim().toUpperCase(),
   productionDate: it.productionDate || null,
   expiry: it.expiry,
@@ -103,6 +104,9 @@ const normalizeItem = (it) => ({
     Number(it.total) ||
     Math.round(Number(it.quantity) * Number(it.unitCost) * 100) / 100,
   location: it.location || '',
+  // ✅ #4: البونص
+  bonusQuantity: Number(it.bonusQuantity) || 0,
+  bonusPolicy: it.bonusPolicy || '',
 });
 
 /**
@@ -496,20 +500,36 @@ export const confirmPurchaseReceipt = async (req, res, next) => {
       throw new AppError('الحساب البنكي مطلوب للدفع البنكي', 400, 'MISSING_BANK_ACCOUNT');
     }
 
-    // ─── 1) إضافة Stock (returnStock لكل بند — لأنها لدفعة واحدة) ───
+        // ─── 1) ✅ #4: إضافة Stock (qty + bonus) ───
     try {
+      const settings = await Settings.getSettings();
+      const bonusAffectsCost = Boolean(settings.sales?.bonusAffectsUnitCost);
+
       for (const it of receipt.items) {
+        const qty = Number(it.quantity) || 0;
+        const bonus = Number(it.bonusQuantity) || 0;
+        const totalQty = qty + bonus;
+
+        // ✅ #4: حساب unitCost الفعلي
+        // - bonusAffectsCost = false → unitCost = unitCost المُدخل (السلوك الحالي)
+        // - bonusAffectsCost = true → unitCost = (qty × unitCost) / (qty + bonus)
+        const effectiveUnitCost = bonusAffectsCost && totalQty > 0
+          ? Math.round((qty * Number(it.unitCost) / totalQty) * 100) / 100
+          : Number(it.unitCost);
+
         // eslint-disable-next-line no-await-in-loop
         await returnStock({
           itemId: it.item,
           warehouseId: receipt.warehouse,
           batch: it.batch,
-          quantity: it.quantity,
+          quantity: totalQty,  // ✅ #4: qty + bonus
           meta: {
             expiry: it.expiry,
-            unitCost: it.unitCost,
+            unitCost: effectiveUnitCost,
             unitPrice: it.unitPrice || 0,
-            notes: `استلام من إيصال ${receipt.receiptNumber}`,
+            notes: bonus > 0
+              ? `استلام من إيصال ${receipt.receiptNumber} (بونص: ${bonus}${it.bonusPolicy ? ` — ${it.bonusPolicy}` : ''})`
+              : `استلام من إيصال ${receipt.receiptNumber}`,
           },
         });
       }
@@ -618,13 +638,17 @@ export const confirmPurchaseReceipt = async (req, res, next) => {
     receipt.remainingAmount = remainingAmount;
     await receipt.save();
 
-    await logAuditEvent({
+        await logAuditEvent({
       req,
       action: AUDIT_ACTIONS.UPDATE,
       resource: 'PurchaseReceipt',
       resourceId: receipt._id,
-      description: `تأكيد إيصال ${receipt.receiptNumber} — ${receipt.total} SDG`,
+      description: `تأكيد إيصال ${receipt.receiptNumber} — ${receipt.total} SDG${receipt.bonusTotal > 0 ? ` (بونص: ${receipt.bonusTotal})` : ''}`,
       success: true,
+      meta: {
+        bonusTotal: receipt.bonusTotal || 0,
+        bonusAffectsCost: (await Settings.getSettings()).sales?.bonusAffectsUnitCost || false,
+      },
     });
 
     res.status(200).json({

@@ -2,11 +2,8 @@
  * @file CustomerReturnsContext.jsx
  * @description Context API لإدارة حالة مرتجعات العملاء.
  *
- * يُصدّر:
- *  - CustomerReturnsContext
- *  - CustomerReturnsProvider
- *  - useCustomerReturns (✅ جديد)
- *  - useCustomerReturnsContext (✅ alias)
+ * ✅ v10.23 (2026-11-23) — إصلاح 404:
+ * - تحقق من id قبل الاستدعاء (احتياطي)
  */
 
 import { createContext, useCallback, useContext, useMemo, useState } from 'react';
@@ -16,19 +13,11 @@ import * as customerReturnsAPI from '../api/customerReturnsAPI.js';
 export const CustomerReturnsContext = createContext(null);
 
 const INITIAL_PAGINATION = Object.freeze({
-  page: 1,
-  limit: 20,
-  total: 0,
-  totalPages: 0,
-  hasNext: false,
-  hasPrev: false,
+  page: 1, limit: 20, total: 0, totalPages: 0, hasNext: false, hasPrev: false,
 });
 
 const INITIAL_STATS = Object.freeze({
-  total: 0,
-  pending: 0,
-  confirmed: 0,
-  rejected: 0,
+  total: 0, pending: 0, confirmed: 0, rejected: 0,
 });
 
 export function CustomerReturnsProvider({ children }) {
@@ -50,8 +39,7 @@ export function CustomerReturnsProvider({ children }) {
       }
       return { success: true, data: result };
     } catch (err) {
-      const message =
-        err?.error?.message || err?.message || 'فشل تحميل المرتجعات.';
+      const message = err?.error?.message || err?.message || 'فشل تحميل المرتجعات.';
       setError(message);
       return { success: false, error: message };
     } finally {
@@ -92,8 +80,7 @@ export function CustomerReturnsProvider({ children }) {
       }));
       return { success: true, data: created };
     } catch (err) {
-      const message =
-        err?.error?.message || err?.message || 'فشل إنشاء المرتجع.';
+      const message = err?.error?.message || err?.message || 'فشل إنشاء المرتجع.';
       setError(message);
       return { success: false, error: message };
     } finally {
@@ -102,12 +89,16 @@ export function CustomerReturnsProvider({ children }) {
   }, []);
 
   const approveCustomerReturn = useCallback(async (id, payload) => {
+    // ✅ احتياطي: تحقق من id
+    if (!id || id === 'undefined' || id === 'null') {
+      return { success: false, error: 'معرّف المرتجع مفقود.' };
+    }
     setLoading(true);
     setError(null);
     try {
       const updated = await customerReturnsAPI.approveCustomerReturn(id, payload);
       setCustomerReturns((prev) =>
-        prev.map((ret) => (ret.id === id ? updated : ret))
+        prev.map((ret) => (ret.id === id || ret._id === id ? updated : ret))
       );
       setStats((prev) => ({
         ...prev,
@@ -116,8 +107,7 @@ export function CustomerReturnsProvider({ children }) {
       }));
       return { success: true, data: updated, needsRefresh: true };
     } catch (err) {
-      const message =
-        err?.error?.message || err?.message || 'فشل الموافقة على المرتجع.';
+      const message = err?.error?.message || err?.message || 'فشل الموافقة على المرتجع.';
       setError(message);
       return { success: false, error: message };
     } finally {
@@ -126,12 +116,15 @@ export function CustomerReturnsProvider({ children }) {
   }, []);
 
   const rejectCustomerReturn = useCallback(async (id, payload) => {
+    if (!id || id === 'undefined' || id === 'null') {
+      return { success: false, error: 'معرّف المرتجع مفقود.' };
+    }
     setLoading(true);
     setError(null);
     try {
       const updated = await customerReturnsAPI.rejectCustomerReturn(id, payload);
       setCustomerReturns((prev) =>
-        prev.map((ret) => (ret.id === id ? updated : ret))
+        prev.map((ret) => (ret.id === id || ret._id === id ? updated : ret))
       );
       setStats((prev) => ({
         ...prev,
@@ -140,8 +133,7 @@ export function CustomerReturnsProvider({ children }) {
       }));
       return { success: true, data: updated };
     } catch (err) {
-      const message =
-        err?.error?.message || err?.message || 'فشل رفض المرتجع.';
+      const message = err?.error?.message || err?.message || 'فشل رفض المرتجع.';
       setError(message);
       return { success: false, error: message };
     } finally {
@@ -151,29 +143,15 @@ export function CustomerReturnsProvider({ children }) {
 
   const value = useMemo(
     () => ({
-      customerReturns,
-      pagination,
-      loading,
-      error,
-      stats,
-      fetchCustomerReturns,
-      fetchStats,
-      createCustomerReturn,
-      approveCustomerReturn,
-      rejectCustomerReturn,
+      customerReturns, pagination, loading, error, stats,
+      fetchCustomerReturns, fetchStats,
+      createCustomerReturn, approveCustomerReturn, rejectCustomerReturn,
       resetError: () => setError(null),
     }),
     [
-      customerReturns,
-      pagination,
-      loading,
-      error,
-      stats,
-      fetchCustomerReturns,
-      fetchStats,
-      createCustomerReturn,
-      approveCustomerReturn,
-      rejectCustomerReturn,
+      customerReturns, pagination, loading, error, stats,
+      fetchCustomerReturns, fetchStats,
+      createCustomerReturn, approveCustomerReturn, rejectCustomerReturn,
     ]
   );
 
@@ -184,19 +162,12 @@ export function CustomerReturnsProvider({ children }) {
   );
 }
 
-/* ═══════════════════════════════════════════════════════════════
- * Hooks
- * ═══════════════════════════════════════════════════════════════ */
-
 export function useCustomerReturns() {
   const ctx = useContext(CustomerReturnsContext);
   if (!ctx) {
-    throw new Error(
-      'useCustomerReturns must be used within CustomerReturnsProvider'
-    );
+    throw new Error('useCustomerReturns must be used within CustomerReturnsProvider');
   }
   return ctx;
 }
 
-// ✅ Alias للتوافق
 export const useCustomerReturnsContext = useCustomerReturns;

@@ -3,14 +3,15 @@
  * @description
  * منطق إعدادات النظام (Singleton).
  *
- * ✅ v10.15 (2026-11-22):
- * - تحسين أمني: رفض المفاتيح التي تحتوي على $ أو . (منع prototype pollution).
- * - التحقق من schema paths: الحقول غير الموجودة في schema تُتجاهل بصمت
- *   (بدل حفظها كـ $set على مسار غير موجود).
- * - دعم subtitle + logoUrl تلقائياً (لا whitelist يدوي).
+ * ✅ v10.15: تحسين أمني ($ + __) + isKnownPath.
  *
- * ⚠️ التحديث يستخدم dot-paths ($set: { 'sales.minMarginPercent': 10 })
- *    لتجنّب استبدال الأقسام كاملة.
+ * ✅ v10.15b (2026-11-23) — Hotfix #16:
+ * - إصلاح: `.lean()` لا يطبّق schema defaults، لذلك الحقول الجديدة في
+ *   `company` (qrCodeUrl/bankName/bankAccountNumber/bankAccountName/terms)
+ *   لا تظهر عند القراءة إن لم تكن مخزَّنة بعد.
+ * - الحل: استخدام `Settings.getSettings()` + `.toObject()` (يطبّق defaults)
+ *   بدلاً من `.lean()` في getSettings و updateSettings.
+ * - لا تغيير في منطق `updateSettings` (isKnownPath يُقرأ من schema الحقيقي).
  */
 
 import { AUDIT_ACTIONS } from '../models/AuditLog.js';
@@ -18,9 +19,6 @@ import { Settings, SETTINGS_KEY } from '../models/Settings.js';
 import { AppError, asyncHandler } from '../middlewares/errorMiddleware.js';
 import { logAuditEvent } from '../middlewares/auditLogMiddleware.js';
 
-/**
- * يتحقق أن مفتاحاً آمناً — لا يحتوي على $ (منع operators) ولا يبدأ بـ __.
- */
 const isSafeKey = (key) => {
   if (typeof key !== 'string' || !key) return false;
   if (key.startsWith('$') || key.includes('$')) return false;
@@ -28,23 +26,19 @@ const isSafeKey = (key) => {
   return true;
 };
 
-/**
- * يتحقق أن مسار dot-path موجود في schema Settings.
- */
 const isKnownPath = (path) => {
   return Boolean(Settings.schema.paths[path]);
 };
 
 /**
  * GET /api/settings
+ *
+ * ✅ v10.15b: نستخدم getSettings() + toObject() لضمان تطبيق schema defaults
+ * على الحقول الناقصة في المستند المخزَّن (مثل حقول #16 الجديدة).
  */
 export const getSettings = asyncHandler(async (req, res) => {
-  let settings = await Settings.findOne({ key: SETTINGS_KEY }).lean();
-
-  if (!settings) {
-    const created = await Settings.create({ key: SETTINGS_KEY });
-    settings = created.toObject();
-  }
+  const doc = await Settings.getSettings();   // ينشئ إن لم يوجد + يطبّق defaults
+  const settings = doc.toObject();            // defaults مطبقة على المفقود
 
   return res.status(200).json({
     success: true,
@@ -59,14 +53,15 @@ export const getSettings = asyncHandler(async (req, res) => {
 export const updateSettings = asyncHandler(async (req, res) => {
   const updates = req.body || {};
 
-  const before = await Settings.findOne({ key: SETTINGS_KEY }).lean();
-  if (!before) {
+  const beforeDoc = await Settings.findOne({ key: SETTINGS_KEY });
+  if (!beforeDoc) {
     throw new AppError(
       'الإعدادات غير مهيأة. شغّل Seed أولاً.',
       404,
       'SETTINGS_NOT_FOUND'
     );
   }
+  const before = beforeDoc.toObject();
 
   // ─── بناء كائن التحديث (dot-paths) ───
   const setObj = {};
@@ -91,13 +86,12 @@ export const updateSettings = asyncHandler(async (req, res) => {
     for (const [key, value] of Object.entries(sectionData)) {
       if (value === undefined) continue;
 
-      // ─── تحقق أمني ───
       if (!isSafeKey(key)) {
         rejectedKeys.push(`${section}.${key}`);
         continue;
       }
 
-      // ─── حالة خاصة: sales.prefixes (nested) ───
+      // ─── sales.prefixes (nested) ───
       if (section === 'sales' && key === 'prefixes' && value && typeof value === 'object') {
         for (const [pKey, pVal] of Object.entries(value)) {
           if (pVal === undefined) continue;
@@ -114,7 +108,7 @@ export const updateSettings = asyncHandler(async (req, res) => {
 
       // ─── الحقول العادية ───
       const path = `${section}.${key}`;
-      if (!isKnownPath(path)) continue;   // يُتجاهل بصمت (حقل غير موجود في schema)
+      if (!isKnownPath(path)) continue;
       setObj[path] = value;
     }
   }
@@ -131,11 +125,15 @@ export const updateSettings = asyncHandler(async (req, res) => {
 
   setObj.updatedBy = req.user._id;
 
-  const settings = await Settings.findOneAndUpdate(
+  await Settings.findOneAndUpdate(
     { key: SETTINGS_KEY },
     { $set: setObj },
     { new: true, runValidators: true }
-  ).lean();
+  );
+
+  // ✅ v10.15b: نعيد القراءة بـ defaults مطبقة
+  const doc = await Settings.getSettings();
+  const settings = doc.toObject();
 
   await logAuditEvent({
     req,

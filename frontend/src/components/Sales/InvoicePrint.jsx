@@ -1,17 +1,15 @@
 /**
  * @file InvoicePrint.jsx
- * @description قالب طباعة الفاتورة (A4) — نسخة 6 (2026-11-22).
+ * @description قالب طباعة الفاتورة (A4) — نسخة 8 (2026-11-23).
  *
- * ✅ v10.14 (2026-11-22):
- * - إضافة QR Code (Bankak) في الـ footer — للدفع عبر تطبيق بنكك.
- * - المسار: /icons/bankak_qr.png (public/) — مختبر ويعمل.
- * - يظهر في المعاينة + الطباعة بنفس التخطيط (footer عمودين).
- *
- * ✅ v10.13 (2026-11-18) — Hotfix 0.3:
- * - إصلاح Footer في وسط A4 (flex mt-auto).
- *
- * ✅ v10.12 (2026-11-16):
- * - جلب CashTransaction لحساب cashPaid + bankPaid.
+ * ✅ v10.14: QR Code + Footer عمودين.
+ * ✅ v10.13: Footer mt-auto.
+ * ✅ v10.12: CashTransaction لحساب cashPaid + bankPaid.
+ * ✅ #16 (2026-11-23): QR/Bank/Terms من Settings.company.
+ * ✅ v10.31 (2026-11-23): QR 144px (+60% من 90px) — بدون QR احتياطي.
+ *   - CSS: .qr-img width/height 144px
+ *   - JSX: w-[144px] h-[144px]
+ *   - النص: 12-13px (متناسب مع الحجم الأكبر)
  */
 
 import { useRef, useEffect, useState } from 'react';
@@ -21,13 +19,14 @@ import { formatCurrency, formatDate } from '../../utils/formatters.js';
 import * as cashTransactionsAPI from '../../api/cashTransactionsAPI.js';
 
 const COMPANY_NAME = 'شركة توب فارما التجارية لتوزيع الأدوية';
-const QR_IMAGE_PATH = '/icons/bankak_qr.png';
+const FALLBACK_QR = '/icons/bankak_qr.png';
+const FALLBACK_TERMS =
+  'لا تُقبل رد البضاعة بعد أسبوع من تاريخ استلام الفاتورة.\nأي تحويل لحساب غير حساب الشركة غير معتمد.';
 
 function InvoicePrint({ invoice, company, onClose }) {
   const [payments, setPayments] = useState([]);
   const [paymentsLoading, setPaymentsLoading] = useState(true);
 
-  // ✅ v10.12: جلب CashTransaction
   useEffect(() => {
     (async () => {
       if (!invoice?._id && !invoice?.id) {
@@ -54,7 +53,6 @@ function InvoicePrint({ invoice, company, onClose }) {
     })();
   }, [invoice]);
 
-  // ✅ v10.12: حساب cashPaid + bankPaid
   const { cashPaid, bankPaid } = (() => {
     if (!payments || payments.length === 0) {
       return { cashPaid: invoice.paidAmount || 0, bankPaid: 0 };
@@ -70,7 +68,6 @@ function InvoicePrint({ invoice, company, onClose }) {
     return { cashPaid: Math.round(cash * 100) / 100, bankPaid: Math.round(bank * 100) / 100 };
   })();
 
-  // منع تمرير الصفحة خلف المعاينة
   useEffect(() => {
     const original = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
@@ -79,16 +76,24 @@ function InvoicePrint({ invoice, company, onClose }) {
     };
   }, []);
 
+  // ✅ #16: مساعدات مشتركة للـ HTML + JSX
+  const qrPath = company?.qrCodeUrl || FALLBACK_QR;
+  const termsText = company?.terms || FALLBACK_TERMS;
+  const termsLines = termsText.split('\n').map((s) => s.trim()).filter(Boolean);
+  const bankLine = `حساب الشركة (بنك): ${company.bankName || '—'} - ${company.bankAccountNumber || '—'} باسم: ${company.bankAccountName || company.name || COMPANY_NAME}`;
+
   const handlePrint = () => {
     const logoUrl = company.logoUrl || '/logo.png';
     const absoluteLogoUrl = logoUrl.startsWith('http')
       ? logoUrl
       : `${window.location.origin}${logoUrl}`;
 
-    // ✅ v10.14: QR Code — absolute URL للطباعة
-    const qrUrl = QR_IMAGE_PATH.startsWith('http')
-      ? QR_IMAGE_PATH
-      : `${window.location.origin}${QR_IMAGE_PATH}`;
+    // ✅ #16: QR — من company.qrCodeUrl
+    const qrUrl = qrPath.startsWith('http')
+      ? qrPath
+      : `${window.location.origin}${qrPath}`;
+
+    const termsHtml = termsLines.map((t) => `<div>${t}</div>`).join('');
 
     const itemsRows = (invoice.items || []).map((item, idx) => `
       <tr>
@@ -177,7 +182,6 @@ function InvoicePrint({ invoice, company, onClose }) {
             .totals-row:last-child { border-bottom: none; }
             .totals-label { width: 50%; padding: 3px 4px; border-left: 1px solid #000; background: #f3f4f6; font-weight: 700; text-align: center; }
             .totals-value { width: 50%; padding: 3px 4px; text-align: center; }
-            /* ✅ v10.14: footer أصبح عمودين (QR + معلومات) */
             .footer {
               margin-top: auto;
               border-top: 1px solid #000;
@@ -189,33 +193,39 @@ function InvoicePrint({ invoice, company, onClose }) {
               justify-content: space-between;
               gap: 8px;
             }
+            /* ✅ v10.31: QR 144px (+60% من 90px) */
             .qr-block {
               display: flex;
               align-items: center;
-              gap: 6px;
+              gap: 8px;
               flex-shrink: 0;
             }
             .qr-img {
-              width: 60px;
-              height: 60px;
+              width: 144px;
+              height: 144px;
               object-fit: contain;
+              border: 1px solid #d1d5db;
+              border-radius: 6px;
+              background: #fff;
+              padding: 4px;
+              box-shadow: 0 1px 2px rgba(0,0,0,0.05);
             }
             .qr-text {
-              font-size: 7px;
-              line-height: 1.3;
+              font-size: 11px;
+              line-height: 1.35;
               text-align: right;
             }
-            .qr-title { font-weight: 700; font-size: 8px; color: #000; }
-            .qr-sub { color: #666; }
-            .qr-inv { color: #888; font-family: monospace; margin-top: 2px; font-size: 7px; }
+            .qr-title { font-weight: 800; font-size: 13px; color: #000; margin-bottom: 1px; }
+            .qr-sub { color: #666; font-size: 11px; }
+            .qr-inv { color: #888; font-family: monospace; margin-top: 3px; font-size: 10px; }
             .footer-info {
               text-align: center;
-              font-size: 8px;
+              font-size: 9px;
               flex: 1;
               color: #333;
               line-height: 1.4;
             }
-            .footer-info .company-name { font-size: 10px; font-weight: 700; color: #000; margin-bottom: 1px; }
+            .footer-info .company-name { font-size: 11px; font-weight: 700; color: #000; margin-bottom: 1px; }
           </style>
         </head>
         <body>
@@ -315,8 +325,7 @@ function InvoicePrint({ invoice, company, onClose }) {
               <div class="bottom">
                 <div class="notes">
                   <div class="title">شروط:</div>
-                  <div>لا تُقبل رد البضاعة بعد أسبوع من تاريخ استلام الفاتورة.</div>
-                  <div>أي تحويل لحساب غير حساب الشركة غير معتمد.</div>
+                  ${termsHtml}
                   ${invoice.notes ? `<div style="margin-top:4px;color:#555;"><strong>ملاحظات:</strong> ${invoice.notes}</div>` : ''}
                 </div>
                 <div class="totals">
@@ -343,7 +352,6 @@ function InvoicePrint({ invoice, company, onClose }) {
                 </div>
               </div>
 
-              <!-- ✅ v10.14: Footer عمودين — QR + معلومات الشركة -->
               <div class="footer">
                 <div class="footer-row">
                   <div class="qr-block">
@@ -356,7 +364,7 @@ function InvoicePrint({ invoice, company, onClose }) {
                   </div>
                   <div class="footer-info">
                     <div class="company-name">${company.name || COMPANY_NAME}</div>
-                    <div>حساب الشركة (بنك): ${company.bankName || '—'} - ${company.bankAccount || '—'} باسم: ${company.bankAccountName || COMPANY_NAME}</div>
+                    <div>${bankLine}</div>
                     <div>للاتصال: ${company.phone || '—'} | البريد الإلكتروني: ${company.email || '—'}</div>
                     <div>${company.address || '—'}</div>
                   </div>
@@ -538,8 +546,9 @@ function InvoicePrint({ invoice, company, onClose }) {
             <div className="flex justify-between items-start gap-3 mb-3">
               <div className="flex-1 text-xs space-y-1">
                 <p className="font-bold">شروط:</p>
-                <p className="text-[10px]">لا تُقبل رد البضاعة بعد أسبوع من تاريخ استلام الفاتورة.</p>
-                <p className="text-[10px]">أي تحويل لحساب غير حساب الشركة غير معتمد.</p>
+                {termsLines.map((line, i) => (
+                  <p key={i} className="text-[10px]">{line}</p>
+                ))}
                 {invoice.notes && (
                   <p className="text-[10px] text-neutral-600 mt-1">
                     <strong>ملاحظات:</strong> {invoice.notes}
@@ -570,28 +579,25 @@ function InvoicePrint({ invoice, company, onClose }) {
               </div>
             </div>
 
-            {/* ✅ v10.14: Footer عمودين — QR + معلومات الشركة */}
             <div className="border-t border-black pt-2 mt-auto">
               <div className="flex items-center justify-between gap-3">
-                {/* QR Block */}
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <img
-                    src={QR_IMAGE_PATH}
+                    src={qrPath}
                     alt="QR للدفع عبر بنكك"
-                    className="w-16 h-16 object-contain"
+                    className="w-[144px] h-[144px] object-contain border border-neutral-300 rounded-md bg-white p-1 shadow-sm"
                     onError={(e) => { e.target.style.display = 'none'; }}
                   />
-                  <div className="text-[9px] leading-tight">
-                    <p className="font-bold text-neutral-900">امسح للدفع</p>
-                    <p className="text-neutral-600">عبر تطبيق بنكك</p>
-                    <p className="text-neutral-500 font-mono mt-1 text-[8px]">{invoice.invoiceNumber}</p>
+                  <div className="text-[13px] leading-tight">
+                    <p className="font-extrabold text-neutral-900 text-[15px]">امسح للدفع</p>
+                    <p className="text-neutral-600 text-[12px]">عبر تطبيق بنكك</p>
+                    <p className="text-neutral-500 font-mono mt-1 text-[11px]">{invoice.invoiceNumber}</p>
                   </div>
                 </div>
 
-                {/* Company Info */}
                 <div className="text-center text-[10px] text-neutral-700 flex-1">
                   <p className="font-bold text-xs">{company.name || COMPANY_NAME}</p>
-                  <p>حساب الشركة (بنك): {company.bankName || '—'} - {company.bankAccount || '—'} باسم: {company.bankAccountName || COMPANY_NAME}</p>
+                  <p>{bankLine}</p>
                   <p>للاتصال: {company.phone || '—'} | البريد الإلكتروني: {company.email || '—'}</p>
                   <p>{company.address || '—'}</p>
                 </div>

@@ -37,7 +37,8 @@ import {
   UserCog,
   Database,
   Settings,
-  DollarSign,  // ✅ v10.9 — جديد
+  DollarSign,
+  CalendarClock,
 } from 'lucide-react';
 
 import { useAuth } from '../../hooks/useAuth.js';
@@ -80,8 +81,8 @@ function SidebarGroup({ title, icon: Icon, children, defaultOpen = false, isActi
         type="button"
         onClick={() => setIsOpen((prev) => !prev)}
         className={`w-full flex items-center justify-between gap-3 px-4 py-2.5 rounded-md text-sm font-medium transition-colors ${isActiveGroup
-            ? 'bg-primary-50 text-primary-800'
-            : 'text-neutral-700 hover:bg-neutral-100'
+          ? 'bg-primary-50 text-primary-800'
+          : 'text-neutral-700 hover:bg-neutral-100'
           }`}
       >
         <div className="flex items-center gap-3">
@@ -192,7 +193,7 @@ function Sidebar() {
             {hasPermission('stocks.view') && (
               <SidebarLink to="/inventory/stock" icon={ClipboardList} label="المخزون" />
             )}
-                        {/* ✅ #2: جرد المخازن */}
+            {/* ✅ #2: جرد المخازن */}
             {hasPermission('stocktakes.view') && (
               <SidebarLink to="/inventory/stocktake" icon={ClipboardList} label="جرد المخازن" />
             )}
@@ -216,16 +217,22 @@ function Sidebar() {
             {hasPermission('invoices.view') && (
               <SidebarLink to="/sales/invoices" icon={FileText} label="الفواتير" />
             )}
+            {/* ✅ v17.3 — جديد: الأقساط المستحقة */}
+            {hasPermission('invoices.view') && (
+              <SidebarLink to="/installments/due" icon={CalendarClock} label="الأقساط المستحقة" />
+            )}
+
             {hasPermission('customer_returns.view') && (
               <SidebarLink to="/sales/customer-returns" icon={Undo2} label="مرتجعات العملاء" />
+            )}
+
+            {/* ✅ #9: صفحة المناديب */}
+            {hasPermission('reports.view') && (
+              <SidebarLink to="/sales-reps" icon={Users} label="المناديب" />
             )}
             {/* ✅ v10.9 — جديد */}
             {hasPermission('sales_rep_transactions.view') && (
               <SidebarLink to="/sales/rep-transactions" icon={DollarSign} label="حركات المناديب" />
-            )}
-            {/* ✅ #9: صفحة المناديب */}
-            {hasPermission('reports.view') && (
-              <SidebarLink to="/sales-reps" icon={Users} label="المناديب" />
             )}
           </SidebarGroup>
         )}
@@ -287,7 +294,7 @@ function Sidebar() {
             <SidebarLink to="/reports/customers" icon={Users} label="تقارير العملاء" />
             <SidebarLink to="/reports/suppliers" icon={Store} label="تقارير الموردين" />
             <SidebarLink to="/reports/inventory" icon={Package} label="تقارير المخزون" />
-                        {/* ✅ #1: قائمة الأسعار */}
+            {/* ✅ #1: قائمة الأسعار */}
             <SidebarLink to="/reports/price-list" icon={BadgeDollarSign} label="قائمة الأسعار" />
             {/* ✅ #5: حركة صنف */}
             <SidebarLink to="/reports/item-movement" icon={History} label="حركة صنف" />

@@ -5,8 +5,7 @@
  *
  * ✅ v10.15 (2026-11-22):
  * - إصلاح: logoUrl كان مُعرَّفاً مرتين (الثاني يبطّل default '/logo.png').
- * - تحسين: default name → 'شركة توب فارما التجارية لتوزيع الأدوية'
- *   (كان 'شركة الأدوية' عاماً جداً).
+ * - تحسين: default name → 'شركة توب فارما التجارية لتوزيع الأدوية'.
  * - subtitle + logoUrl مُفعَّلان للـ Dynamic Company (InvoicePrint + Dashboard).
  *
  * ✅ v10.14 (2026-11-18) — تكامل مع التعديلات التسعة:
@@ -14,6 +13,10 @@
  * - #4: bonusAffectsUnitCost
  * - #3: installmentReminderDays
  * - #9: salesRepCollectIncentivePercent
+ *
+ * ✅ #16 (2026-11-23):
+ * - إضافة qrCodeUrl + bankName + bankAccountNumber + bankAccountName + terms
+ *   إلى company — تُستخدم في InvoicePrint بدل القيم hardcoded.
  */
 
 import mongoose from 'mongoose';
@@ -53,11 +56,28 @@ const settingsSchema = new Schema(
         trim: true,
         default: '/logo.png',
       },
+      // ✅ #16: QR Code URL
+      qrCodeUrl: {
+        type: String,
+        trim: true,
+        default: '/icons/bankak_qr.png',
+      },
       phone: { type: String, default: '', trim: true },
       email: { type: String, default: '', trim: true, lowercase: true },
       address: { type: String, default: '', trim: true },
       taxNumber: { type: String, default: '', trim: true },
       registrationNumber: { type: String, default: '', trim: true },
+
+      // ✅ #16: Bank info + Terms
+      bankName: { type: String, default: '', trim: true },
+      bankAccountNumber: { type: String, default: '', trim: true },
+      bankAccountName: { type: String, default: '', trim: true },
+      terms: {
+        type: String,
+        trim: true,
+        default:
+          'لا تُقبل رد البضاعة بعد أسبوع من تاريخ استلام الفاتورة.\nأي تحويل لحساب غير حساب الشركة غير معتمد.',
+      },
     },
 
     // ─── 2. العملة والتقويم ───

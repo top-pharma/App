@@ -1,56 +1,19 @@
 /**
  * @file reportsAPI.js
- * @description
- * API client للتقارير — مالية الآن + مبيعات/عملاء/موردين/مخزون لاحقاً.
+ * @description دوال API للتقارير المالية + قائمة الأسعار + حركة الأصناف.
  *
- * ✅ v10.4 (2026-11-15):
- * - حُذف `checks` من `REPORT_PATHS` (Check أُلغي في 🅲).
+ * ✅ v10.14 — التقارير المالية.
+ * ✅ #1 + #5 — price-list + item-movement.
+ * ✅ v10.22 — توافق كامل مع priceListController v10.22 (params إضافية).
  */
 
 import axiosInstance from './axiosInstance.js';
 
-/* ─────────────────────────────────────────────────────────────
- * 1) التقارير المالية — 5
- * ───────────────────────────────────────────────────────────── */
+// ═══════════════════════════════════════════════════════════
+// 1. Report Paths (المالية)
+// ═══════════════════════════════════════════════════════════
 
-export async function getTrialBalance({ from, to }) {
-  const { data } = await axiosInstance.get('/reports/finance/trial-balance', {
-    params: { from, to },
-  });
-  return data.data;
-}
-
-export async function getCashTransactions(params) {
-  const { data } = await axiosInstance.get('/reports/finance/cash-transactions', {
-    params,
-  });
-  return data.data;
-}
-
-export async function getFundBalances() {
-  const { data } = await axiosInstance.get('/reports/finance/fund-balances');
-  return data.data;
-}
-
-export async function getExpenses({ from, to }) {
-  const { data } = await axiosInstance.get('/reports/finance/expenses', {
-    params: { from, to },
-  });
-  return data.data;
-}
-
-export async function getIncomeSummary({ from, to }) {
-  const { data } = await axiosInstance.get('/reports/finance/income-summary', {
-    params: { from, to },
-  });
-  return data.data;
-}
-
-/* ─────────────────────────────────────────────────────────────
- * 2) التصدير الموحد
- * ───────────────────────────────────────────────────────────── */
-
-const REPORT_PATHS = Object.freeze({
+export const REPORT_PATHS = Object.freeze({
   'trial-balance': '/reports/finance/trial-balance',
   'cash-transactions': '/reports/finance/cash-transactions',
   'fund-balances': '/reports/finance/fund-balances',
@@ -58,105 +21,103 @@ const REPORT_PATHS = Object.freeze({
   'income-summary': '/reports/finance/income-summary',
 });
 
+// ═══════════════════════════════════════════════════════════
+// 2. التقارير المالية (5)
+// ═══════════════════════════════════════════════════════════
+
+export async function getTrialBalance(params = {}) {
+  const { data } = await axiosInstance.get(REPORT_PATHS['trial-balance'], { params });
+  return data;
+}
+
+export async function getCashTransactions(params = {}) {
+  const { data } = await axiosInstance.get(REPORT_PATHS['cash-transactions'], { params });
+  return data;
+}
+
+export async function getFundBalances() {
+  const { data } = await axiosInstance.get(REPORT_PATHS['fund-balances']);
+  return data;
+}
+
+export async function getExpenses(params = {}) {
+  const { data } = await axiosInstance.get(REPORT_PATHS.expenses, { params });
+  return data;
+}
+
+export async function getIncomeSummary(params = {}) {
+  const { data } = await axiosInstance.get(REPORT_PATHS['income-summary'], { params });
+  return data;
+}
+
 export async function exportFinanceReport(reportName, format, params = {}) {
   const path = REPORT_PATHS[reportName];
-  if (!path) {
-    throw new Error(`تقرير غير معروف: ${reportName}`);
-  }
-
-  const response = await axiosInstance.get(path, {
+  if (!path) throw new Error(`تقرير غير معروف: ${reportName}`);
+  const { data } = await axiosInstance.get(path, {
     params: { ...params, format },
     responseType: 'blob',
   });
-
-  const contentDisposition = response.headers?.['content-disposition'] || '';
-  let filename = `${reportName}.${format}`;
-  const match = contentDisposition.match(/filename="?([^"]+)"?/);
-  if (match && match[1]) {
-    filename = decodeURIComponent(match[1]);
-  }
-
-  return { blob: response.data, filename };
+  return data;
 }
 
-/* ─────────────────────────────────────────────────────────────
- * ✅ #1: قائمة أسعار الأصناف (Price List)
- * ───────────────────────────────────────────────────────────── */
+// ═══════════════════════════════════════════════════════════
+// 3. ✅ #1 — قائمة الأسعار
+// ═══════════════════════════════════════════════════════════
 
 /**
- * جلب قائمة أسعار الأصناف.
- * @param {Object} params — { category, manufacturer, search, isActive }
- * @returns {Promise<{lines, totals, generatedAt}>}
+ * GET /api/reports/price-list
+ * @param {Object} params
+ * @param {string} [params.category]
+ * @param {string} [params.manufacturer]
+ * @param {string} [params.search]
+ * @param {'true'|'false'} [params.isActive]
+ * @param {boolean} [params.hideTest]
+ * @param {boolean} [params.hideZeroPrice]
+ * @param {boolean} [params.hideUnsold]
+ * @param {boolean} [params.hideNoStock]
+ * @param {boolean} [params.includeCost]
+ * @param {boolean} [params.showPackaging]
+ * @param {boolean} [params.showSmallest]
+ * @returns {Promise<{ lines: Array, totals: Object, filters: Object, generatedAt: string }>}
  */
 export async function getPriceListReport(params = {}) {
   const { data } = await axiosInstance.get('/reports/price-list', { params });
-  return data.data;
+  return data; // { success, data: { lines, totals, ... } }
 }
 
-/**
- * تصدير قائمة الأسعار.
- * @param {'pdf'|'xlsx'} format
- * @param {Object} params
- * @returns {Promise<{blob, filename}>}
- */
 export async function exportPriceListReport(format, params = {}) {
-  const response = await axiosInstance.get('/reports/price-list', {
+  const { data } = await axiosInstance.get('/reports/price-list', {
     params: { ...params, format },
     responseType: 'blob',
   });
-
-  const cd = response.headers?.['content-disposition'] || '';
-  let filename = `price-list.${format}`;
-  const m = cd.match(/filename="?([^"]+)"?/);
-  if (m && m[1]) filename = decodeURIComponent(m[1]);
-
-  return { blob: response.data, filename };
+  return data;
 }
 
-/* ─────────────────────────────────────────────────────────────
- * ✅ #5: حركة صنف (Item Movement)
- * ───────────────────────────────────────────────────────────── */
+// ═══════════════════════════════════════════════════════════
+// 4. ✅ #5 — حركة الأصناف
+// ═══════════════════════════════════════════════════════════
 
-/**
- * جلب تقرير حركة صنف.
- * @param {string} itemId
- * @param {Object} params — { from, to, batch, type }
- * @returns {Promise<{item, movements, byBatch, batchPharmacies, totals}>}
- */
 export async function getItemMovementReport(itemId, params = {}) {
   const { data } = await axiosInstance.get(`/reports/item-movement/${itemId}`, { params });
-  return data.data;
+  return data;
 }
 
-/**
- * تصدير تقرير حركة صنف.
- * @param {string} itemId
- * @param {'pdf'|'xlsx'} format
- * @param {Object} params
- * @returns {Promise<{blob, filename}>}
- */
 export async function exportItemMovementReport(itemId, format, params = {}) {
-  const response = await axiosInstance.get(`/reports/item-movement/${itemId}`, {
+  const { data } = await axiosInstance.get(`/reports/item-movement/${itemId}`, {
     params: { ...params, format },
     responseType: 'blob',
   });
-
-  const cd = response.headers?.['content-disposition'] || '';
-  let filename = `item-movement.${format}`;
-  const m = cd.match(/filename="?([^"]+)"?/);
-  if (m && m[1]) filename = decodeURIComponent(m[1]);
-
-  return { blob: response.data, filename };
+  return data;
 }
 
 export default {
+  REPORT_PATHS,
   getTrialBalance,
   getCashTransactions,
   getFundBalances,
   getExpenses,
   getIncomeSummary,
   exportFinanceReport,
-  // ✅ #1 + #5
   getPriceListReport,
   exportPriceListReport,
   getItemMovementReport,

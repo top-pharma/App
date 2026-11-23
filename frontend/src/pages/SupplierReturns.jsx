@@ -2,35 +2,23 @@
  * @file SupplierReturnsPage.jsx
  * @description
  * صفحة إدارة مرتجعات الموردين.
- * تدير دورة الحياة الكاملة: draft → sent → accepted/rejected.
  *
- * لماذا هذا الملف؟
- * - إدارة إرجاع الأدوية التالفة/قريبة الانتهاء إلى الموردين.
- * - "إرسال" يُبلّغ المورد بالمرتجع.
- * - "قبول" يخصم من المخزون ويُسوّي مالياً (إشعار دائن / استبدال / استرداد نقدي).
- * - "رفض" يُعيد المرتجع لحالة الرفض.
- * - يدير حالته بنفسه (لا Context — لتجنب تعقيد غير ضروري).
+ * ✅ v10.23 (2026-11-23) — إصلاح 400:
+ * - جلب cashFunds من API
+ * - إضافة cashFund dropdown لـ cash_refund
+ * - تحقق قبل الإرسال
  */
 
 import { useCallback, useEffect, useState } from 'react';
 import {
-  Plus,
-  ArrowLeftRight,
-  Search,
-  X,
-  AlertCircle,
-  CheckCircle2,
-  Clock,
-  Ban,
-  Send,
-  ThumbsUp,
-  ThumbsDown,
-  Eye,
+  Plus, ArrowLeftRight, Search, X, AlertCircle, CheckCircle2,
+  Clock, Ban, Send, ThumbsUp, ThumbsDown, Wallet,
 } from 'lucide-react';
 
 import { useAuth } from '../hooks/useAuth.js';
 import { useToast } from '../hooks/useToast.js';
 import * as supplierReturnsAPI from '../api/supplierReturnsAPI.js';
+import * as cashFundsAPI from '../api/cashFundsAPI.js';
 
 import Button from '../components/UI/Button.jsx';
 import Input from '../components/UI/Input.jsx';
@@ -56,8 +44,7 @@ function StatusBadge({ status }) {
   const Icon = config.icon;
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-bold ${config.class}`}>
-      <Icon size={12} />
-      {config.label}
+      <Icon size={12} /> {config.label}
     </span>
   );
 }
@@ -124,10 +111,30 @@ function SupplierReturnsPage() {
   // ─── نموذج القبول ───
   const [settledAmount, setSettledAmount] = useState('');
   const [replacementReference, setReplacementReference] = useState('');
+  const [selectedCashFundId, setSelectedCashFundId] = useState('');
   const [acceptNotes, setAcceptNotes] = useState('');
+
+  // ─── قوائم الصناديق ───
+  const [cashFunds, setCashFunds] = useState([]);
 
   // ─── نموذج الرفض ───
   const [rejectionReason, setRejectionReason] = useState('');
+
+  // ─── تحميل الصناديق ───
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await cashFundsAPI.getCashFunds({ limit: 50 });
+        const funds = res.items || [];
+        setCashFunds(funds);
+        const def = funds.find((f) => f.isDefault) || funds[0];
+        setSelectedCashFundId(def?.id || '');
+      } catch (err) {
+        // eslint-disable-next-line no-console
+        console.warn('فشل تحميل الصناديق:', err?.message);
+      }
+    })();
+  }, []);
 
   // ─── Debounce البحث ───
   useEffect(() => {
@@ -142,7 +149,6 @@ function SupplierReturnsPage() {
   const loadReturns = useCallback(async () => {
     setLoading(true);
     setError(null);
-
     const params = {
       page: currentPage,
       limit: currentLimit,
@@ -152,7 +158,6 @@ function SupplierReturnsPage() {
     if (debouncedSearch) params.search = debouncedSearch;
     if (statusFilter) params.status = statusFilter;
     if (settlementFilter) params.settlementType = settlementFilter;
-
     try {
       const result = await supplierReturnsAPI.listSupplierReturns(params);
       setReturns(result.items || []);
@@ -164,7 +169,6 @@ function SupplierReturnsPage() {
     }
   }, [currentPage, currentLimit, debouncedSearch, statusFilter, settlementFilter]);
 
-  // ─── جلب الإحصاءات ───
   const loadStats = useCallback(async () => {
     try {
       const [total, draft, sent, accepted, rejected] = await Promise.all([
@@ -181,15 +185,10 @@ function SupplierReturnsPage() {
         accepted: accepted.pagination?.total || 0,
         rejected: rejected.pagination?.total || 0,
       });
-    } catch {
-      // لا نُعطّل الواجهة
-    }
+    } catch { /* ignore */ }
   }, []);
 
-  useEffect(() => {
-    loadReturns();
-    loadStats();
-  }, [loadReturns, loadStats]);
+  useEffect(() => { loadReturns(); loadStats(); }, [loadReturns, loadStats]);
 
   // ─── مسح الفلاتر ───
   const handleClearFilters = () => {
@@ -198,7 +197,6 @@ function SupplierReturnsPage() {
     setSettlementFilter('');
     setCurrentPage(1);
   };
-
   const hasActiveFilters = Boolean(search || statusFilter || settlementFilter);
 
   // ─── إنشاء ناجح ───
@@ -209,12 +207,14 @@ function SupplierReturnsPage() {
     loadStats();
   };
 
-  // ─── إرسال للمورد ───
+  // ─── إرسال ───
   const handleSend = async () => {
     if (!sendTarget) return;
+    const targetId = sendTarget._id || sendTarget.id;
+    if (!targetId) { toast.error('معرّف مفقود.'); return; }
     setIsProcessing(true);
     try {
-      await supplierReturnsAPI.sendSupplierReturn(sendTarget.id, {});
+      await supplierReturnsAPI.sendSupplierReturn(targetId, {});
       toast.success('تم إرسال المرتجع إلى المورد.');
       setSendTarget(null);
       loadReturns();
@@ -226,20 +226,26 @@ function SupplierReturnsPage() {
     }
   };
 
-  // ─── قبول من المورد ───
+  // ─── فتح قبول ───
   const handleOpenAccept = (ret) => {
     setAcceptTarget(ret);
     setSettledAmount(String(ret.total));
     setReplacementReference('');
     setAcceptNotes('');
+    // اختيار افتراضي للصندوق
+    const def = cashFunds.find((f) => f.isDefault) || cashFunds[0];
+    setSelectedCashFundId(def?.id || '');
   };
 
+  // ─── تأكيد القبول ───
   const handleConfirmAccept = async () => {
     if (!acceptTarget) return;
 
     const isReplacement = acceptTarget.settlementType === 'replacement';
     const isFinancial = ['credit_note', 'cash_refund'].includes(acceptTarget.settlementType);
+    const isCashRefund = acceptTarget.settlementType === 'cash_refund';
 
+    // ✅ تحقق
     if (isReplacement && !replacementReference.trim()) {
       toast.error('مرجع الاستبدال مطلوب.');
       return;
@@ -247,16 +253,24 @@ function SupplierReturnsPage() {
     if (isFinancial) {
       const amount = Number(settledAmount);
       if (isNaN(amount) || amount <= 0) {
-        toast.error('المبلغ المُسوَّى مطلوب.');
+        toast.error('المبلغ المُسوَّى مطلوب (يجب أن يكون > 0).');
         return;
       }
     }
+    if (isCashRefund && !selectedCashFundId) {
+      toast.error('اختر الصندوق النقدي للاسترداد.');
+      return;
+    }
+
+    const targetId = acceptTarget._id || acceptTarget.id;
+    if (!targetId) { toast.error('معرّف مفقود.'); return; }
 
     setIsProcessing(true);
     try {
-      await supplierReturnsAPI.acceptSupplierReturn(acceptTarget.id, {
+      await supplierReturnsAPI.acceptSupplierReturn(targetId, {
         settledAmount: isFinancial ? Number(settledAmount) : 0,
         replacementReference: isReplacement ? replacementReference.trim() : undefined,
+        cashFund: isCashRefund ? selectedCashFundId : undefined,
         notes: acceptNotes || undefined,
       });
       toast.success('تم قبول المرتجع من المورد.');
@@ -270,16 +284,18 @@ function SupplierReturnsPage() {
     }
   };
 
-  // ─── رفض من المورد ───
+  // ─── تأكيد الرفض ───
   const handleConfirmReject = async () => {
     if (!rejectionReason.trim()) {
       toast.error('سبب الرفض مطلوب.');
       return;
     }
+    const targetId = rejectTarget?._id || rejectTarget?.id;
+    if (!targetId) { toast.error('معرّف مفقود.'); return; }
 
     setIsProcessing(true);
     try {
-      await supplierReturnsAPI.rejectSupplierReturn(rejectTarget.id, {
+      await supplierReturnsAPI.rejectSupplierReturn(targetId, {
         rejectionReason: rejectionReason.trim(),
       });
       toast.success('تم رفض المرتجع من المورد.');
@@ -294,7 +310,7 @@ function SupplierReturnsPage() {
     }
   };
 
-  // ─── أعمدة الجدول ───
+  // ─── الأعمدة ───
   const columns = [
     {
       key: 'returnNumber',
@@ -345,33 +361,20 @@ function SupplierReturnsPage() {
       render: (row) => (
         <div className="flex items-center justify-center gap-1">
           {row.status === 'draft' && (isAdmin || isStorekeeper) && (
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={Send}
-              onClick={() => setSendTarget(row)}
-            >
+            <Button variant="ghost" size="sm" icon={Send} onClick={() => setSendTarget(row)}>
               إرسال
             </Button>
           )}
           {row.status === 'sent' && (isAdmin || isAccountant) && (
             <>
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={ThumbsUp}
-                onClick={() => handleOpenAccept(row)}
-              >
+              <Button variant="ghost" size="sm" icon={ThumbsUp} onClick={() => handleOpenAccept(row)}>
                 قبول
               </Button>
               <Button
                 variant="ghost"
                 size="sm"
                 icon={ThumbsDown}
-                onClick={() => {
-                  setRejectTarget(row);
-                  setRejectionReason('');
-                }}
+                onClick={() => { setRejectTarget(row); setRejectionReason(''); }}
               >
                 رفض
               </Button>
@@ -384,7 +387,7 @@ function SupplierReturnsPage() {
 
   return (
     <div className="space-y-6">
-      {/* ═══ الترويسة ═══ */}
+      {/* الترويسة */}
       <div className="flex items-center justify-between flex-wrap gap-3">
         <div>
           <h1 className="text-2xl font-bold text-neutral-900 flex items-center gap-2">
@@ -400,7 +403,7 @@ function SupplierReturnsPage() {
         </Button>
       </div>
 
-      {/* ═══ الإحصاءات ═══ */}
+      {/* الإحصاءات */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         <MiniStat label="الإجمالي" value={stats.total} color="primary" />
         <MiniStat label="مسودات" value={stats.draft} color="warning" />
@@ -409,7 +412,7 @@ function SupplierReturnsPage() {
         <MiniStat label="مرفوضة" value={stats.rejected} color="danger" />
       </div>
 
-      {/* ═══ البحث والفلاتر ═══ */}
+      {/* الفلاتر */}
       <div className="bg-white rounded-lg border border-neutral-200 p-4">
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
           <div className="md:col-span-2">
@@ -420,7 +423,6 @@ function SupplierReturnsPage() {
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
-
           <select
             value={statusFilter}
             onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}
@@ -432,7 +434,6 @@ function SupplierReturnsPage() {
             <option value="accepted">مقبول</option>
             <option value="rejected">مرفوض</option>
           </select>
-
           <select
             value={settlementFilter}
             onChange={(e) => { setSettlementFilter(e.target.value); setCurrentPage(1); }}
@@ -444,7 +445,6 @@ function SupplierReturnsPage() {
             <option value="cash_refund">استرداد نقدي</option>
           </select>
         </div>
-
         {hasActiveFilters && (
           <div className="mt-3 flex items-center justify-between text-sm">
             <span className="text-neutral-600">{pagination.total} نتيجة</span>
@@ -453,14 +453,13 @@ function SupplierReturnsPage() {
               onClick={handleClearFilters}
               className="flex items-center gap-1 text-primary-700 hover:text-primary-900 font-medium"
             >
-              <X size={14} />
-              مسح الفلاتر
+              <X size={14} /> مسح الفلاتر
             </button>
           </div>
         )}
       </div>
 
-      {/* ═══ الخطأ ═══ */}
+      {/* الخطأ */}
       {error && (
         <div className="bg-danger-50 border border-danger-200 rounded-lg p-4 flex items-center justify-between">
           <div className="flex items-center gap-2 text-danger-800">
@@ -471,7 +470,7 @@ function SupplierReturnsPage() {
         </div>
       )}
 
-      {/* ═══ الجدول ═══ */}
+      {/* الجدول */}
       <Table
         columns={columns}
         data={returns}
@@ -480,21 +479,18 @@ function SupplierReturnsPage() {
         rowKey="id"
       />
 
-      {/* ═══ الترقيم ═══ */}
+      {/* الترقيم */}
       {pagination.total > 0 && (
         <Pagination
           page={currentPage}
           limit={currentLimit}
           total={pagination.total}
           onPageChange={setCurrentPage}
-          onLimitChange={(limit) => {
-            setCurrentLimit(limit);
-            setCurrentPage(1);
-          }}
+          onLimitChange={(limit) => { setCurrentLimit(limit); setCurrentPage(1); }}
         />
       )}
 
-      {/* ═══ مودال الإنشاء ═══ */}
+      {/* مودال الإنشاء */}
       <Modal
         isOpen={isFormOpen}
         onClose={() => setIsFormOpen(false)}
@@ -508,7 +504,7 @@ function SupplierReturnsPage() {
         />
       </Modal>
 
-      {/* ═══ مودال الإرسال ═══ */}
+      {/* مودال الإرسال */}
       <Modal
         isOpen={Boolean(sendTarget)}
         onClose={() => setSendTarget(null)}
@@ -544,7 +540,7 @@ function SupplierReturnsPage() {
         )}
       </Modal>
 
-      {/* ═══ مودال القبول ═══ */}
+      {/* مودال القبول */}
       <Modal
         isOpen={Boolean(acceptTarget)}
         onClose={() => setAcceptTarget(null)}
@@ -597,7 +593,7 @@ function SupplierReturnsPage() {
                   type="number"
                   value={settledAmount}
                   onChange={(e) => setSettledAmount(e.target.value)}
-                  min="0"
+                  min="0.01"
                   max={acceptTarget.total}
                   step="0.01"
                   required
@@ -605,8 +601,35 @@ function SupplierReturnsPage() {
                 <p className="text-xs text-neutral-500 mt-1">
                   {acceptTarget.settlementType === 'credit_note'
                     ? 'سيُخصم من رصيد المورّد (إشعار دائن).'
-                    : 'سيُسترد نقداً للخزينة (Phase 3).'}
+                    : 'سيُسترد نقداً للخزينة.'}
                 </p>
+              </div>
+            )}
+
+            {acceptTarget.settlementType === 'cash_refund' && (
+              <div>
+                <label className="block mb-1.5 text-sm font-medium text-neutral-700 flex items-center gap-1">
+                  <Wallet size={14} /> الصندوق النقدي *
+                </label>
+                <select
+                  value={selectedCashFundId}
+                  onChange={(e) => setSelectedCashFundId(e.target.value)}
+                  className="w-full px-3 py-2 rounded-md border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200"
+                  required
+                >
+                  <option value="">— اختر الصندوق —</option>
+                  {cashFunds.map((f) => (
+                    <option key={f.id} value={f.id}>
+                      {f.name} — رصيد: {formatCurrency(f.currentBalance || 0, false)}
+                      {f.isDefault ? ' (افتراضي)' : ''}
+                    </option>
+                  ))}
+                </select>
+                {cashFunds.length === 0 && (
+                  <p className="text-xs text-danger-600 mt-1">
+                    لا توجد صناديق نقدية. أضف صندوقاً من صفحة الصناديق.
+                  </p>
+                )}
               </div>
             )}
 
@@ -623,7 +646,7 @@ function SupplierReturnsPage() {
         )}
       </Modal>
 
-      {/* ═══ مودال الرفض ═══ */}
+      {/* مودال الرفض */}
       <Modal
         isOpen={Boolean(rejectTarget)}
         onClose={() => setRejectTarget(null)}
@@ -641,7 +664,6 @@ function SupplierReturnsPage() {
             <AlertCircle size={20} className="flex-shrink-0 mt-0.5" />
             <p>المورد رفض استلام المرتجع. سيُسجَّل الرفض في AuditLog.</p>
           </div>
-
           <div>
             <label className="block mb-1.5 text-sm font-medium text-neutral-700">سبب الرفض *</label>
             <textarea

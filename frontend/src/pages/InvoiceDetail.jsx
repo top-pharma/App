@@ -1,11 +1,14 @@
 /**
  * @file InvoiceDetailPage.jsx
- * @description صفحة تفاصيل الفاتورة — Phase 2.5 + Dynamic Company (v11.0).
+ * @description صفحة تفاصيل الفاتورة — Phase 2.5 + Dynamic Company (v11.2).
  *
- * ✅ v11.0 (2026-11-22):
- * - بيانات الشركة (اسم، هاتف، شعار) تُجلب من Settings ديناميكياً.
- * - بيانات البنك تُجلب من BankAccount (getActiveBankAccount).
- * - إزالة hardcoded company object.
+ * ✅ v11.2 (2026-11-22):
+ * - إصلاح 400 في registerPayment: cashFundId/installmentIndex = undefined بدل null.
+ * - إزالة "شيك" من خيارات طريقة الدفع.
+ *
+ * ✅ #16 (2026-11-23):
+ * - إزالة bankAccountsAPI — كل بيانات الشركة الآن من Settings.company.
+ * - company تحتوي: qrCodeUrl, bankName, bankAccountNumber, bankAccountName, terms.
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -20,8 +23,7 @@ import { useInvoices } from '../hooks/useInvoices.js';
 import { useToast } from '../hooks/useToast.js';
 import * as invoicesAPI from '../api/invoicesAPI.js';
 import * as cashTransactionsAPI from '../api/cashTransactionsAPI.js';
-import * as settingsAPI from '../api/settingsAPI.js';            // ✅ جديد
-import * as bankAccountsAPI from '../api/bankAccountsAPI.js';    // ✅ جديد
+import * as settingsAPI from '../api/settingsAPI.js';
 
 import Button from '../components/UI/Button.jsx';
 import Card from '../components/UI/Card.jsx';
@@ -41,9 +43,11 @@ const DEFAULT_COMPANY = {
   email: 'info@toppharma.sd',
   address: 'الخرطوم - السودان',
   logoUrl: '/logo.png',
+  qrCodeUrl: '/icons/bankak_qr.png',
   bankName: '',
-  bankAccount: '',
+  bankAccountNumber: '',
   bankAccountName: '',
+  terms: '',
 };
 
 function StatusBadge({ status }) {
@@ -88,7 +92,6 @@ function InvoiceDetailPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // ✅ v11.0: dynamic company + bank
   const [company, setCompany] = useState(DEFAULT_COMPANY);
 
   const [payments, setPayments] = useState([]);
@@ -112,20 +115,13 @@ function InvoiceDetailPage() {
   const [fPaidAmount, setFPaidAmount] = useState('0');
   const [fPaymentMethod, setFPaymentMethod] = useState('cash');
 
-  // ✅ v11.0: جلب Settings + BankAccount — مرة واحدة
+  // ✅ #16: قراءة company مباشرة من Settings
   useEffect(() => {
     let cancelled = false;
     (async () => {
       try {
-        const [settingsRes, bankRes] = await Promise.allSettled([
-          settingsAPI.getSettings(),
-          bankAccountsAPI.getActiveBankAccount(),
-        ]);
+        const settings = await settingsAPI.getSettings();
         if (cancelled) return;
-
-        const settings = settingsRes.status === 'fulfilled' ? settingsRes.value : null;
-        const bank = bankRes.status === 'fulfilled' ? bankRes.value : null;
-
         setCompany({
           name: settings?.company?.name || DEFAULT_COMPANY.name,
           subtitle: settings?.company?.subtitle || DEFAULT_COMPANY.subtitle,
@@ -133,15 +129,20 @@ function InvoiceDetailPage() {
           email: settings?.company?.email || DEFAULT_COMPANY.email,
           address: settings?.company?.address || DEFAULT_COMPANY.address,
           logoUrl: settings?.company?.logoUrl || DEFAULT_COMPANY.logoUrl,
-          bankName: bank?.bankName || '',
-          bankAccount: bank?.accountNumber || '',
-          bankAccountName: bank?.name || settings?.company?.name || DEFAULT_COMPANY.name,
+          qrCodeUrl:
+            settings?.company?.qrCodeUrl || DEFAULT_COMPANY.qrCodeUrl,
+          bankName: settings?.company?.bankName || '',
+          bankAccountNumber: settings?.company?.bankAccountNumber || '',
+          bankAccountName: settings?.company?.bankAccountName || '',
+          terms: settings?.company?.terms || '',
         });
       } catch {
         // keep DEFAULT_COMPANY
       }
     })();
-    return () => { cancelled = true; };
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const loadInvoice = useCallback(async () => {
@@ -220,8 +221,8 @@ function InvoiceDetailPage() {
     const r = await registerPayment(id, {
       amount,
       paymentMethod,
-      cashFundId: paymentCashFundId || null,
-      installmentIndex: selectedInstallmentIndex || null,
+      cashFundId: paymentCashFundId || undefined,
+      installmentIndex: selectedInstallmentIndex || undefined,
       notes: paymentNotes,
     });
     setIsProcessing(false);
@@ -603,7 +604,6 @@ function InvoiceDetailPage() {
         )}
       </div>
 
-      {/* ✅ v11.0: InvoicePrint مع company ديناميكي */}
       {isPrintOpen && (
         <InvoicePrint
           invoice={invoice}
@@ -737,7 +737,6 @@ function InvoiceDetailPage() {
               className="w-full px-3 py-2 rounded-md border border-neutral-300 text-sm">
               <option value="cash">نقدي</option>
               <option value="bank">تحويل بنكي</option>
-              <option value="check">شيك</option>
             </select>
           </div>
           <div>

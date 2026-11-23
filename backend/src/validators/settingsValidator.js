@@ -2,27 +2,41 @@
  * @file settingsValidator.js
  * @description مخططات Zod لتحديث إعدادات النظام.
  *
- * ⚠️ كل قسم اختياري كلياً — يمكن إرسال قسم واحد فقط في PATCH.
- * ⚠️ كل حقل داخل القسم اختياري — partial update.
+ * ✅ v10.26 (2026-11-23) — إصلاح #16:
+ * - إضافة 5 حقول مفقودة في companySchema (Zod .strip() كان يحذفها):
+ *   subtitle, qrCodeUrl, bankName, bankAccountNumber, bankAccountName, terms
+ * - إضافة الحقول المفقودة في salesSchema:
+ *   maxInvoiceValue, creditLimitEnforcement, bonusAffectsUnitCost,
+ *   installmentReminderDays, salesRepCollectIncentivePercent
+ * - إزالة checkReminderDays من financeSchema (غير موجود في Settings.js)
+ * - ⚠️ كل قسم اختياري كلياً — يمكن إرسال قسم واحد فقط في PATCH.
+ * - ⚠️ كل حقل داخل القسم اختياري — partial update.
  */
 
 import { z } from 'zod';
 
 // ─── قواعد مشتركة ───
 const stringMax = (max) => z.string().trim().max(max);
+const optionalString = (max) => stringMax(max).optional();
 const emailRule = z.string().trim().email('صيغة البريد غير صحيحة.').or(z.literal(''));
 
-// ─── 1. الشركة ───
+// ─── 1. الشركة (14 حقل — v10.26) ───
 const companySchema = z
   .object({
     name: stringMax(200),
     nameEn: stringMax(200),
+    subtitle: optionalString(300),                    // ✅ #16
+    logoUrl: stringMax(500),
+    qrCodeUrl: optionalString(500),                    // ✅ #16
     phone: stringMax(50),
     email: emailRule,
     address: stringMax(500),
     taxNumber: stringMax(100),
     registrationNumber: stringMax(100),
-    logoUrl: stringMax(500),
+    bankName: optionalString(200),                     // ✅ #16 ← 🚨 السبب
+    bankAccountNumber: optionalString(100),            // ✅ #16 ← 🚨 السبب
+    bankAccountName: optionalString(200),              // ✅ #16 ← 🚨 السبب
+    terms: optionalString(2000),                       // ✅ #16
   })
   .partial()
   .optional();
@@ -49,7 +63,7 @@ const localeSchema = z
   .partial()
   .optional();
 
-// ─── 4. المبيعات (مع البادئات) ───
+// ─── 4. المبيعات (v10.26 — كل الحقول) ───
 const prefixesSchema = z
   .object({
     invoice: stringMax(20),
@@ -76,6 +90,12 @@ const salesSchema = z
     allowPriceOverrides: z.boolean(),
     nearExpiryThresholdDays: z.coerce.number().int().min(1).max(365),
     nearExpiryMaxDiscountPercent: z.coerce.number().min(0).max(100),
+    // ✅ v10.14/v10.15 — كانت مفقودة في settingsValidator
+    maxInvoiceValue: z.coerce.number().min(0).optional(),
+    creditLimitEnforcement: z.enum(['warn', 'block']).optional(),
+    bonusAffectsUnitCost: z.boolean().optional(),
+    installmentReminderDays: z.coerce.number().int().min(0).max(30).optional(),
+    salesRepCollectIncentivePercent: z.coerce.number().min(0).max(100).optional(),
   })
   .partial()
   .optional();
@@ -90,10 +110,9 @@ const inventorySchema = z
   .partial()
   .optional();
 
-// ─── 6. المالية ───
+// ─── 6. المالية (v10.26 — بدون checkReminderDays) ───
 const financeSchema = z
   .object({
-    checkReminderDays: z.coerce.number().int().min(0).max(30),
     invoiceReminderDays: z.coerce.number().int().min(0).max(30),
     remindersEnabled: z.boolean(),
   })

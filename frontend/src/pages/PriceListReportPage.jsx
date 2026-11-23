@@ -1,715 +1,835 @@
 /**
- * @file PurchaseReceiptsPage.jsx
+ * @file PriceListReportPage.jsx
  * @description
- * صفحة إيصالات الاستلام — #4 (البونص).
+ * صفحة تقرير قائمة أسعار الأصناف — #1.
  *
- * ✅ v10.17 (2026-11-19) — #4:
- * - عمود بونص في الجدول (يظهر الإجمالي — أخضر إذا > 0)
- * - زر طباعة لكل إيصال (يستخدم PurchaseReceiptPrint)
- * - زر تأكيد (للمسودات) — مع Modal اختيار الصندوق
- * - زر إلغاء (للمسودات)
- * - فلتر: الحالة + المورد + المخزن + بحث
- * - الإحصائيات: إجمالي / مسودات / مستلمة / ملغاة
+ * ✅ v10.22 (2026-11-22) — إعادة كتابة كاملة:
+ * - فلاتر: بحث / تصنيف / شركة / حالة
+ * - Checkboxes: إخفاء التجريبية / بلا مخزون / سعر صفر / لم تُبع / التكلفة
+ * - عرض أسعار العلبة + أصغر وحدة (اختياري)
+ * - تجميع حسب التصنيف (sections + subtotal)
+ * - تصدير PDF / Excel بنفس الفلاتر
+ * - طباعة سريعة (window.print) مع CSS
+ * - حفظ التفضيلات في localStorage
+ * - Tooltip على السعر (packaging + smallest)
+ * - شارات: غير نشط / سعر صفر
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Plus, Search, X, Eye, Printer, CheckCircle2, XCircle, AlertCircle,
-  Package, Clock, Ban, Gift, RefreshCw, Send,
+  Search, X, RefreshCw, FileText, FileSpreadsheet, Printer,
+  Filter, Tag, Building2, Package, TrendingUp, AlertTriangle,
+  Eye, EyeOff, Layers, Gift, ChevronDown, ChevronLeft, DollarSign,
 } from 'lucide-react';
 
-import { useAuth } from '../hooks/useAuth.js';
-import { useToast } from '../hooks/useToast.js';
-import * as purchaseReceiptsAPI from '../api/purchaseReceiptsAPI.js';
-import * as suppliersAPI from '../api/suppliersAPI.js';
-import * as warehousesAPI from '../api/warehousesAPI.js';
-import * as cashFundsAPI from '../api/cashFundsAPI.js';
+import * as reportsAPI from '../api/reportsAPI.js';
+import * as itemsAPI from '../api/itemsAPI.js';
 
 import Button from '../components/UI/Button.jsx';
 import Input from '../components/UI/Input.jsx';
 import Table from '../components/UI/Table.jsx';
 import Pagination from '../components/UI/Pagination.jsx';
-import Modal from '../components/UI/Modal.jsx';
 import Card from '../components/UI/Card.jsx';
 import Loading from '../components/UI/Loading.jsx';
-import PurchaseReceiptForm from '../components/Sales/PurchaseReceiptForm.jsx';
-import PurchaseReceiptPrint from '../components/Sales/PurchaseReceiptPrint.jsx';
+import { useToast } from '../hooks/useToast.js';
 
-import { formatCurrency, formatDate, formatNumber } from '../utils/formatters.js';
+import { formatCurrency, formatNumber } from '../utils/formatters.js';
+import { ITEM_CATEGORY_LABELS_AR } from '../utils/constants.js';
 
-// ═══════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════
 // 1. Helpers
-// ═══════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════
 
-function StatusBadge({ status }) {
-  const map = {
-    draft: { label: 'مسودة', class: 'bg-neutral-200 text-neutral-700', icon: Clock },
-    received: { label: 'مستلم', class: 'bg-success-100 text-success-800', icon: CheckCircle2 },
-    cancelled: { label: 'ملغى', class: 'bg-danger-100 text-danger-800', icon: Ban },
-  };
-  const c = map[status] || map.draft;
-  const Icon = c.icon;
-  return (
-    <span className={`inline-flex items-center gap-1 px-2 py-1 rounded-full text-xs font-bold ${c.class}`}>
-      <Icon size={12} />{c.label}
-    </span>
-  );
+const LS_KEY = 'pharma.priceList.prefs.v1';
+
+const DEFAULT_PREFS = {
+  hideTest: false,
+  hideZeroPrice: false,
+  hideUnsold: false,
+  hideNoStock: false,
+  hideCost: true,            // افتراضي: التكلفة مخفية
+  showPackaging: false,
+  showSmallest: false,
+  groupByCategory: true,     // ✅ افتراضي: تجميع حسب التصنيف
+  pageSize: 50,
+};
+
+function loadPrefs() {
+  try {
+    const raw = localStorage.getItem(LS_KEY);
+    if (!raw) return { ...DEFAULT_PREFS };
+    const parsed = JSON.parse(raw);
+    return { ...DEFAULT_PREFS, ...parsed };
+  } catch {
+    return { ...DEFAULT_PREFS };
+  }
 }
 
-function MiniStat({ label, value, color = 'primary' }) {
+function savePrefs(prefs) {
+  try {
+    localStorage.setItem(LS_KEY, JSON.stringify(prefs));
+  } catch {
+    /* ignore */
+  }
+}
+
+function MiniStat({ label, value, sub, color = 'primary', icon: Icon }) {
   const colors = {
-    primary: 'text-primary-700',
-    warning: 'text-warning-700',
-    danger: 'text-danger-700',
-    success: 'text-success-700',
-    neutral: 'text-neutral-700',
+    primary: 'text-primary-700 bg-primary-50 border-primary-200',
+    success: 'text-success-700 bg-success-50 border-success-200',
+    warning: 'text-warning-700 bg-warning-50 border-warning-200',
+    danger: 'text-danger-700 bg-danger-50 border-danger-200',
+    neutral: 'text-neutral-700 bg-neutral-50 border-neutral-200',
   };
   return (
-    <div className="bg-white rounded-lg border border-neutral-200 px-4 py-3">
-      <p className="text-xs text-neutral-500 mb-1">{label}</p>
-      <p className={`text-lg font-bold numeric ${colors[color]}`}>{formatNumber(value)}</p>
+    <div className={`rounded-lg border px-4 py-3 ${colors[color]}`}>
+      <div className="flex items-center justify-between">
+        <p className="text-xs opacity-80">{label}</p>
+        {Icon && <Icon size={16} className="opacity-60" />}
+      </div>
+      <p className="text-xl font-bold numeric mt-1">{value}</p>
+      {sub && <p className="text-xs opacity-70 mt-0.5">{sub}</p>}
     </div>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
+function CheckboxField({ label, checked, onChange, icon: Icon, hint }) {
+  return (
+    <label className="flex items-start gap-2 cursor-pointer select-none py-1">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(e) => onChange(e.target.checked)}
+        className="mt-1 w-4 h-4 rounded border-neutral-300 text-primary-700 focus:ring-primary-500"
+      />
+      <span className="flex-1">
+        <span className="flex items-center gap-1.5 text-sm text-neutral-800 font-medium">
+          {Icon && <Icon size={14} className="text-neutral-500" />}
+          {label}
+        </span>
+        {hint && <span className="block text-xs text-neutral-500 mt-0.5">{hint}</span>}
+      </span>
+    </label>
+  );
+}
+
+function Badge({ variant = 'neutral', children }) {
+  const map = {
+    neutral: 'bg-neutral-100 text-neutral-700',
+    warning: 'bg-warning-100 text-warning-800',
+    danger: 'bg-danger-100 text-danger-800',
+    success: 'bg-success-100 text-success-800',
+  };
+  return (
+    <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-bold ${map[variant]}`}>
+      {children}
+    </span>
+  );
+}
+
+function PriceCell({ line, showPackaging, showSmallest }) {
+  const hasExtra =
+    (showPackaging && line.packagingPrice != null) ||
+    (showSmallest && line.smallestPrice != null);
+
+  const tooltip = hasExtra
+    ? [
+        showPackaging && line.packagingPrice != null
+          ? `العلبة: ${formatCurrency(line.packagingPrice, false)}`
+          : null,
+        showSmallest && line.smallestPrice != null
+          ? `أصغر وحدة: ${formatCurrency(line.smallestPrice, false)}`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' • ')
+    : '';
+
+  return (
+    <span
+      className="font-bold numeric text-primary-800"
+      title={tooltip || undefined}
+    >
+      {formatCurrency(line.basePrice, false)}
+    </span>
+  );
+}
+
+// ═══════════════════════════════════════════════════════════
 // 2. Main Component
-// ═══════════════════════════════════════════════════════════════
+// ═══════════════════════════════════════════════════════════
 
-function PurchaseReceiptsPage() {
-  const { isAdmin, isStorekeeper, isAccountant } = useAuth();
+function PriceListReportPage() {
   const toast = useToast();
-  const navigate = useNavigate();
 
-  // State — list
-  const [receipts, setReceipts] = useState([]);
-  const [pagination, setPagination] = useState({ page: 1, limit: 20, total: 0, totalPages: 0 });
+  const [prefs, setPrefs] = useState(() => loadPrefs());
+
+  // بيانات
+  const [lines, setLines] = useState([]);
+  const [totals, setTotals] = useState({
+    itemsCount: 0,
+    categoriesCount: 0,
+    manufacturersCount: 0,
+    avgBasePrice: 0,
+    itemsWithZeroPrice: 0,
+  });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [stats, setStats] = useState({ total: 0, drafts: 0, received: 0, cancelled: 0 });
+  const [exporting, setExporting] = useState(false);
 
-  // Filters
+  // فلاتر
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
-  const [statusFilter, setStatusFilter] = useState('');
-  const [supplierFilter, setSupplierFilter] = useState('');
-  const [warehouseFilter, setWarehouseFilter] = useState('');
-  const [currentPage, setCurrentPage] = useState(1);
-  const [currentLimit, setCurrentLimit] = useState(20);
+  const [categoryFilter, setCategoryFilter] = useState('');
+  const [manufacturerFilter, setManufacturerFilter] = useState('');
+  const [isActiveFilter, setIsActiveFilter] = useState('true'); // 'true' | 'false' | ''
+  const [page, setPage] = useState(1);
 
-  // Dropdowns
-  const [suppliers, setSuppliers] = useState([]);
-  const [warehouses, setWarehouses] = useState([]);
-  const [cashFunds, setCashFunds] = useState([]);
+  // قوائم dropdown
+  const [manufacturers, setManufacturers] = useState([]);
 
-  // Modals
-  const [isFormOpen, setIsFormOpen] = useState(false);
-  const [printReceipt, setPrintReceipt] = useState(null);
-  const [printLoading, setPrintLoading] = useState(false);
-  const [confirmTarget, setConfirmTarget] = useState(null);
-  const [confirmFundId, setConfirmFundId] = useState('');
-  const [confirmProcessing, setConfirmProcessing] = useState(false);
-  const [cancelTarget, setCancelTarget] = useState(null);
-  const [cancelReason, setCancelReason] = useState('');
-  const [cancelProcessing, setCancelProcessing] = useState(false);
+  // مرجع للطباعة
+  const printRef = useRef(null);
 
-  // ═══════════════════════════════════════════════════════════════
-  // 3. Load
-  // ═══════════════════════════════════════════════════════════════
+  // حفظ التفضيلات عند تغييرها
+  useEffect(() => {
+    savePrefs(prefs);
+  }, [prefs]);
 
-  const loadReceipts = useCallback(async () => {
+  // Debounce للبحث
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setDebouncedSearch(search);
+      setPage(1);
+    }, 300);
+    return () => clearTimeout(t);
+  }, [search]);
+
+  // تحميل قائمة الشركات المصنعة (مرة واحدة)
+  useEffect(() => {
+    (async () => {
+      try {
+        const res = await itemsAPI.listItems({ limit: 500, isActive: true });
+        const items = res.items || [];
+        const uniq = Array.from(
+          new Set(items.map((i) => i.manufacturer).filter(Boolean))
+        ).sort((a, b) => a.localeCompare(b, 'ar'));
+        setManufacturers(uniq);
+      } catch {
+        /* ignore — dropdown سيبقى فارغاً */
+      }
+    })();
+  }, []);
+
+  // بناء params للـ API
+  const buildParams = useCallback(
+    (override = {}) => {
+      const p = {
+        isActive: isActiveFilter || undefined,
+        hideTest: prefs.hideTest,
+        hideZeroPrice: prefs.hideZeroPrice,
+        hideUnsold: prefs.hideUnsold,
+        hideNoStock: prefs.hideNoStock,
+        includeCost: !prefs.hideCost,
+        showPackaging: prefs.showPackaging,
+        showSmallest: prefs.showSmallest,
+        ...override,
+      };
+      if (debouncedSearch) p.search = debouncedSearch;
+      if (categoryFilter) p.category = categoryFilter;
+      if (manufacturerFilter) p.manufacturer = manufacturerFilter;
+      return p;
+    },
+    [
+      isActiveFilter,
+      prefs.hideTest,
+      prefs.hideZeroPrice,
+      prefs.hideUnsold,
+      prefs.hideNoStock,
+      prefs.hideCost,
+      prefs.showPackaging,
+      prefs.showSmallest,
+      debouncedSearch,
+      categoryFilter,
+      manufacturerFilter,
+    ]
+  );
+
+  // جلب البيانات
+  const loadData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const params = {
-        page: currentPage,
-        limit: currentLimit,
-        sortBy: 'receiptDate',
-        sortOrder: 'desc',
-      };
-      if (debouncedSearch) params.search = debouncedSearch;
-      if (statusFilter) params.status = statusFilter;
-      if (supplierFilter) params.supplierId = supplierFilter;
-      if (warehouseFilter) params.warehouse = warehouseFilter;
-
-      const result = await purchaseReceiptsAPI.listPurchaseReceipts(params);
-      setReceipts(result.items || []);
-      setPagination(result.pagination || { page: 1, limit: 20, total: 0, totalPages: 0 });
+      const params = buildParams();
+      const res = await reportsAPI.getPriceListReport(params);
+      // reportsAPI.getPriceListReport → { lines, totals, generatedAt }
+      const data = res?.data ?? res;
+      setLines(Array.isArray(data?.lines) ? data.lines : []);
+      setTotals(
+        data?.totals || {
+          itemsCount: 0,
+          categoriesCount: 0,
+          manufacturersCount: 0,
+          avgBasePrice: 0,
+          itemsWithZeroPrice: 0,
+        }
+      );
     } catch (err) {
-      const msg = err?.error?.message || err?.message || 'فشل تحميل الإيصالات.';
+      const msg = err?.error?.message || err?.message || 'فشل تحميل قائمة الأسعار.';
       setError(msg);
       toast.error(msg);
     } finally {
       setLoading(false);
     }
-  }, [currentPage, currentLimit, debouncedSearch, statusFilter, supplierFilter, warehouseFilter, toast]);
-
-  const loadStats = useCallback(async () => {
-    try {
-      const [totalRes, draftRes, receivedRes, cancelledRes] = await Promise.all([
-        purchaseReceiptsAPI.listPurchaseReceipts({ limit: 1 }),
-        purchaseReceiptsAPI.listPurchaseReceipts({ status: 'draft', limit: 1 }),
-        purchaseReceiptsAPI.listPurchaseReceipts({ status: 'received', limit: 1 }),
-        purchaseReceiptsAPI.listPurchaseReceipts({ status: 'cancelled', limit: 1 }),
-      ]);
-      setStats({
-        total: totalRes.pagination?.total || 0,
-        drafts: draftRes.pagination?.total || 0,
-        received: receivedRes.pagination?.total || 0,
-        cancelled: cancelledRes.pagination?.total || 0,
-      });
-    } catch {
-      /* ignore */
-    }
-  }, []);
+  }, [buildParams, toast]);
 
   useEffect(() => {
-    const t = setTimeout(() => { setDebouncedSearch(search); setCurrentPage(1); }, 300);
-    return () => clearTimeout(t);
-  }, [search]);
+    loadData();
+  }, [loadData]);
 
-  useEffect(() => { loadReceipts(); }, [loadReceipts]);
-  useEffect(() => { loadStats(); }, [loadStats]);
-
-  // Load dropdowns
-  useEffect(() => {
-    (async () => {
-      try {
-        const [supRes, whRes, fundsRes] = await Promise.all([
-          suppliersAPI.listSuppliers({ limit: 100, isActive: true }),
-          warehousesAPI.listWarehouses({ limit: 100, isActive: true }),
-          cashFundsAPI.getCashFunds({ limit: 50 }),
-        ]);
-        setSuppliers(supRes.items || []);
-        setWarehouses(whRes.items || []);
-        setCashFunds(fundsRes.items || []);
-      } catch { /* ignore */ }
-    })();
-  }, []);
-
-  // ═══════════════════════════════════════════════════════════════
-  // 4. Actions
-  // ═══════════════════════════════════════════════════════════════
-
-  const handleCreateSuccess = () => {
-    setIsFormOpen(false);
-    loadReceipts();
-    loadStats();
-    toast.success('تم إنشاء الإيصال (مسودة) — أكّده لإدخال البضاعة للمخزون.');
-  };
-
-  // ✅ #4: طباعة — تحتاج جلب الإيصال الكامل (مع populate)
-  const handlePrint = async (row) => {
-    setPrintLoading(true);
+  // تصدير
+  const handleExport = async (format) => {
+    setExporting(true);
     try {
-      const full = await purchaseReceiptsAPI.getPurchaseReceipt(row.id);
-      setPrintReceipt(full);
+      const params = buildParams({ format });
+      const blob = await reportsAPI.exportPriceListReport(format, params);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `price-list-${new Date().toISOString().slice(0, 10)}.${format === 'xlsx' ? 'xlsx' : 'pdf'}`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      toast.success(`تم تصدير ${format.toUpperCase()}.`);
     } catch (err) {
-      toast.error(err?.error?.message || err?.message || 'فشل تحميل الإيصال للطباعة.');
+      toast.error(err?.error?.message || err?.message || 'فشل التصدير.');
     } finally {
-      setPrintLoading(false);
+      setExporting(false);
     }
   };
 
-  // ✅ #4: تأكيد — يفتح Modal اختيار الصندوق
-  const openConfirmModal = (row) => {
-    setConfirmTarget(row);
-    // اختر الصندوق الافتراضي تلقائياً
-    const defaultFund = cashFunds.find((f) => f.isDefault);
-    setConfirmFundId(defaultFund?.id || cashFunds[0]?.id || '');
+  // طباعة سريعة
+  const handlePrint = () => {
+    window.print();
   };
 
-  const handleConfirm = async () => {
-    if (!confirmTarget) return;
-    const remaining = (confirmTarget.total || 0) - (confirmTarget.paidAmount || 0);
-    if (remaining > 0 && confirmTarget.paymentType === 'cash' && !confirmFundId) {
-      toast.error('اختر الصندوق لدفع المتبقي.');
-      return;
-    }
-
-    setConfirmProcessing(true);
-    try {
-      await purchaseReceiptsAPI.confirmPurchaseReceipt(confirmTarget.id, {
-        cashFundId: confirmFundId || null,
-      });
-      toast.success('تم تأكيد الاستلام — تم إدخال البضاعة للمخزون.');
-      setConfirmTarget(null);
-      setConfirmFundId('');
-      loadReceipts();
-      loadStats();
-    } catch (err) {
-      toast.error(err?.error?.message || err?.message || 'فشل التأكيد.');
-    } finally {
-      setConfirmProcessing(false);
-    }
-  };
-
-  const openCancelModal = (row) => {
-    setCancelTarget(row);
-    setCancelReason('');
-  };
-
-  const handleCancel = async () => {
-    if (!cancelTarget) return;
-    setCancelProcessing(true);
-    try {
-      await purchaseReceiptsAPI.cancelPurchaseReceipt(cancelTarget.id, {
-        cancelReason: cancelReason.trim(),
-      });
-      toast.success('تم إلغاء الإيصال.');
-      setCancelTarget(null);
-      setCancelReason('');
-      loadReceipts();
-      loadStats();
-    } catch (err) {
-      toast.error(err?.error?.message || err?.message || 'فشل الإلغاء.');
-    } finally {
-      setCancelProcessing(false);
-    }
-  };
-
-  const clearFilters = () => {
+  // إعادة تعيين
+  const resetFilters = () => {
     setSearch('');
-    setStatusFilter('');
-    setSupplierFilter('');
-    setWarehouseFilter('');
-    setCurrentPage(1);
+    setCategoryFilter('');
+    setManufacturerFilter('');
+    setIsActiveFilter('true');
+    setPage(1);
+    setPrefs({ ...DEFAULT_PREFS });
   };
 
-  const hasActiveFilters = Boolean(search || statusFilter || supplierFilter || warehouseFilter);
+  const updatePref = (key, value) => {
+    setPrefs((prev) => ({ ...prev, [key]: value }));
+  };
 
-  // ═══════════════════════════════════════════════════════════════
-  // 5. Columns
-  // ═══════════════════════════════════════════════════════════════
+  const hasActiveFilters = Boolean(
+    search ||
+      categoryFilter ||
+      manufacturerFilter ||
+      isActiveFilter !== 'true' ||
+      prefs.hideTest ||
+      prefs.hideZeroPrice ||
+      prefs.hideUnsold ||
+      prefs.hideNoStock
+  );
 
-  const columns = [
-    {
-      key: 'receiptNumber',
-      label: 'رقم الإيصال',
-      render: (row) => (
-        <Link to={`/sales/purchase-receipts/${row.id}`} className="font-mono text-sm text-primary-800 font-bold hover:underline">
-          {row.receiptNumber}
-        </Link>
-      ),
-    },
-    {
-      key: 'supplier',
-      label: 'المورد',
-      render: (row) => (
-        <div>
-          <p className="font-medium text-neutral-900">{row.supplier?.name || '—'}</p>
-          <p className="text-xs text-neutral-500">{row.supplierInvoiceNumber || ''}</p>
-        </div>
-      ),
-    },
-    {
-      key: 'warehouse',
-      label: 'المخزن',
-      render: (row) => (
-        <span className="text-sm text-neutral-700">{row.warehouse?.name || '—'}</span>
-      ),
-    },
-    {
-      key: 'receiptDate',
-      label: 'التاريخ',
-      render: (row) => <span className="text-sm">{formatDate(row.receiptDate)}</span>,
-    },
-    {
-      key: 'items',
-      label: 'البنود',
-      align: 'center',
-      render: (row) => (
-        <span className="text-sm numeric">{row.items?.length || 0}</span>
-      ),
-    },
-    {
-      // ✅ #4: عمود بونص
-      key: 'bonusTotal',
-      label: 'بونص',
-      align: 'center',
-      render: (row) => {
-        const bonus = Number(row.bonusTotal) || 0;
-        if (bonus <= 0) {
-          return <span className="text-neutral-400 text-xs">—</span>;
-        }
-        return (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success-100 text-success-800 font-bold text-xs">
-            <Gift size={12} />
-            <span className="numeric">+{formatNumber(bonus)}</span>
-          </span>
-        );
-      },
-    },
-    {
-      key: 'total',
-      label: 'الإجمالي',
-      align: 'end',
-      render: (row) => (
-        <span className="font-medium numeric">{formatCurrency(row.total, false)}</span>
-      ),
-    },
-    {
-      key: 'paidAmount',
-      label: 'المدفوع',
-      align: 'end',
-      render: (row) => (
-        <span className="font-medium numeric text-success-700">{formatCurrency(row.paidAmount || 0, false)}</span>
-      ),
-    },
-    {
-      key: 'remainingAmount',
-      label: 'المتبقي',
-      align: 'end',
-      render: (row) => {
-        const remaining = Number(row.remainingAmount) || 0;
-        return (
-          <span className={`font-medium numeric ${remaining > 0 ? 'text-danger-700' : 'text-neutral-500'}`}>
-            {formatCurrency(remaining, false)}
-          </span>
-        );
-      },
-    },
-    {
-      key: 'status',
-      label: 'الحالة',
-      align: 'center',
-      render: (row) => <StatusBadge status={row.status} />,
-    },
-    {
-      key: 'actions',
-      label: 'إجراءات',
-      align: 'center',
-      width: '220px',
-      render: (row) => {
-        const isDraft = row.status === 'draft';
-        const isReceived = row.status === 'received';
-        const canPrint = row.status !== 'cancelled';
+  // ── Pagination (client-side — لأن backend يُرجع كل النتائج) ──
+  const totalCount = lines.length;
+  const totalPages = Math.max(1, Math.ceil(totalCount / prefs.pageSize));
+  const safePage = Math.min(page, totalPages);
+  const pageLines = useMemo(() => {
+    const start = (safePage - 1) * prefs.pageSize;
+    return lines.slice(start, start + prefs.pageSize);
+  }, [lines, safePage, prefs.pageSize]);
 
-        return (
-          <div className="flex items-center justify-center gap-1 flex-wrap">
-            {/* عرض */}
-            <Link to={`/sales/purchase-receipts/${row.id}`}>
-              <Button variant="ghost" size="sm" icon={Eye} title="عرض">
-                {''}
-              </Button>
-            </Link>
+  // ── تجميع حسب التصنيف ──
+  const grouped = useMemo(() => {
+    if (!prefs.groupByCategory) return null;
+    const map = new Map();
+    for (const line of pageLines) {
+      const key = line.category || 'other';
+      if (!map.has(key)) map.set(key, []);
+      map.get(key).push(line);
+    }
+    return Array.from(map.entries()).sort(([a], [b]) =>
+      String(ITEM_CATEGORY_LABELS_AR?.[a] || a).localeCompare(
+        String(ITEM_CATEGORY_LABELS_AR?.[b] || b),
+        'ar'
+      )
+    );
+  }, [pageLines, prefs.groupByCategory]);
 
-            {/* تأكيد (للمسودات فقط) */}
-            {isDraft && (isAdmin || isStorekeeper) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={Send}
-                onClick={() => openConfirmModal(row)}
-                title="تأكيد الاستلام"
-                className="text-success-600 hover:bg-success-50"
-              >
-                {''}
-              </Button>
+  // ── الأعمدة الديناميكية ──
+  const baseColumns = useMemo(() => {
+    const cols = [
+      {
+        key: 'tradeName',
+        label: 'الصنف',
+        render: (row) => (
+          <div>
+            <p className="font-bold text-neutral-900">{row.tradeName}</p>
+            {row.tradeNameEn && (
+              <p className="text-xs text-neutral-500">{row.tradeNameEn}</p>
             )}
-
-            {/* إلغاء (للمسودات فقط) */}
-            {isDraft && (isAdmin || isAccountant) && (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={XCircle}
-                onClick={() => openCancelModal(row)}
-                title="إلغاء"
-                className="text-danger-600 hover:bg-danger-50"
-              >
-                {''}
-              </Button>
-            )}
-
-            {/* طباعة (دائماً ما عدا الملغاة) */}
-            {canPrint && (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={Printer}
-                onClick={() => handlePrint(row)}
-                title="طباعة"
-                loading={printLoading}
-              >
-                {''}
-              </Button>
+            {!row.isActive && (
+              <Badge variant="warning">
+                <AlertTriangle size={10} /> غير نشط
+              </Badge>
             )}
           </div>
-        );
+        ),
       },
-    },
-  ];
+      {
+        key: 'scientificName',
+        label: 'الاسم العلمي',
+        render: (row) => (
+          <span className="text-sm text-neutral-700">{row.scientificName || '—'}</span>
+        ),
+      },
+    ];
 
-  // ═══════════════════════════════════════════════════════════════
-  // 6. Render
-  // ═══════════════════════════════════════════════════════════════
+    if (!prefs.groupByCategory) {
+      cols.push({
+        key: 'categoryLabel',
+        label: 'التصنيف',
+        render: (row) => (
+          <span className="text-sm text-neutral-700">{row.categoryLabel || '—'}</span>
+        ),
+      });
+    }
 
-  const canCreate = isAdmin || isStorekeeper;
+    cols.push(
+      {
+        key: 'manufacturer',
+        label: 'الشركة',
+        render: (row) => (
+          <span className="text-sm text-neutral-700">{row.manufacturer || '—'}</span>
+        ),
+      },
+      {
+        key: 'strength',
+        label: 'التركيز',
+        render: (row) => (
+          <span className="text-sm text-neutral-700">{row.strength || '—'}</span>
+        ),
+      },
+      {
+        key: 'unit',
+        label: 'الوحدة',
+        render: (row) => (
+          <span className="text-sm text-neutral-700">{row.units?.base?.name || '—'}</span>
+        ),
+      },
+      {
+        key: 'basePrice',
+        label: 'السعر',
+        align: 'end',
+        render: (row) => (
+          <div>
+            <PriceCell
+              line={row}
+              showPackaging={prefs.showPackaging}
+              showSmallest={prefs.showSmallest}
+            />
+            {(!row.basePrice || Number(row.basePrice) <= 0) && (
+              <div className="mt-0.5">
+                <Badge variant="danger">
+                  <AlertTriangle size={10} /> سعر صفر
+                </Badge>
+              </div>
+            )}
+          </div>
+        ),
+      }
+    );
+
+    if (prefs.showPackaging) {
+      cols.push({
+        key: 'packagingPrice',
+        label: 'سعر العلبة',
+        align: 'end',
+        render: (row) => (
+          <span className="numeric text-sm text-neutral-700">
+            {row.packagingPrice != null ? formatCurrency(row.packagingPrice, false) : '—'}
+          </span>
+        ),
+      });
+    }
+
+    if (prefs.showSmallest) {
+      cols.push({
+        key: 'smallestPrice',
+        label: 'أصغر وحدة',
+        align: 'end',
+        render: (row) => (
+          <span className="numeric text-sm text-neutral-700">
+            {row.smallestPrice != null ? formatCurrency(row.smallestPrice, false) : '—'}
+          </span>
+        ),
+      });
+    }
+
+    if (!prefs.hideCost) {
+      cols.push({
+        key: 'baseCost',
+        label: 'التكلفة',
+        align: 'end',
+        render: (row) => (
+          <span className="numeric text-sm text-danger-700">
+            {row.baseCost != null ? formatCurrency(row.baseCost, false) : '—'}
+          </span>
+        ),
+      });
+    }
+
+    return cols;
+  }, [prefs.groupByCategory, prefs.showPackaging, prefs.showSmallest, prefs.hideCost]);
+
+  // ═══════════════════════════════════════════════════════════
+  // 3. Render
+  // ═══════════════════════════════════════════════════════════
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" ref={printRef}>
       {/* Header */}
-      <div className="flex items-center justify-between flex-wrap gap-3">
+      <div className="flex items-center justify-between flex-wrap gap-3 print:hidden">
         <div>
           <h1 className="text-2xl font-bold text-neutral-900 flex items-center gap-2">
-            <Package size={24} className="text-primary-700" />
-            إيصالات الاستلام
+            <Tag size={24} className="text-primary-700" />
+            قائمة أسعار الأصناف
           </h1>
           <p className="text-sm text-neutral-600 mt-1">
-            استلام البضاعة من الموردين
+            تقرير أسعار البيع — التكلفة مخفية افتراضياً
           </p>
         </div>
         <div className="flex gap-2 flex-wrap">
-          <Button variant="outline" icon={RefreshCw} onClick={() => { loadReceipts(); loadStats(); }}>
+          <Button
+            variant="outline"
+            icon={RefreshCw}
+            onClick={loadData}
+            disabled={loading}
+          >
             تحديث
           </Button>
-          {canCreate && (
-            <Button variant="primary" icon={Plus} onClick={() => setIsFormOpen(true)}>
-              إيصال استلام جديد
-            </Button>
-          )}
+          <Button
+            variant="outline"
+            icon={Printer}
+            onClick={handlePrint}
+            disabled={loading || lines.length === 0}
+          >
+            طباعة
+          </Button>
+          <Button
+            variant="outline"
+            icon={FileText}
+            onClick={() => handleExport('pdf')}
+            loading={exporting}
+            disabled={loading || lines.length === 0}
+          >
+            PDF
+          </Button>
+          <Button
+            variant="primary"
+            icon={FileSpreadsheet}
+            onClick={() => handleExport('xlsx')}
+            loading={exporting}
+            disabled={loading || lines.length === 0}
+          >
+            Excel
+          </Button>
         </div>
       </div>
 
       {/* Stats */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <MiniStat label="الإجمالي" value={stats.total} color="primary" />
-        <MiniStat label="مسودات" value={stats.drafts} color="warning" />
-        <MiniStat label="مستلمة" value={stats.received} color="success" />
-        <MiniStat label="ملغاة" value={stats.cancelled} color="danger" />
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 print:hidden">
+        <MiniStat
+          label="عدد الأصناف"
+          value={formatNumber(totals.itemsCount)}
+          icon={Package}
+          color="primary"
+        />
+        <MiniStat
+          label="التصنيفات"
+          value={formatNumber(totals.categoriesCount)}
+          icon={Layers}
+          color="success"
+        />
+        <MiniStat
+          label="الشركات"
+          value={formatNumber(totals.manufacturersCount)}
+          icon={Building2}
+          color="neutral"
+        />
+        <MiniStat
+          label="متوسط السعر"
+          value={formatCurrency(totals.avgBasePrice, false)}
+          sub={
+            totals.itemsWithZeroPrice > 0
+              ? `${totals.itemsWithZeroPrice} بسعر صفر`
+              : undefined
+          }
+          icon={TrendingUp}
+          color={totals.itemsWithZeroPrice > 0 ? 'warning' : 'primary'}
+        />
       </div>
 
       {/* Filters */}
-      <div className="bg-white rounded-lg border border-neutral-200 p-4">
-        <div className="grid grid-cols-1 md:grid-cols-5 gap-3">
+      <div className="bg-white rounded-lg border border-neutral-200 p-4 print:hidden">
+        <div className="flex items-center justify-between mb-3">
+          <h3 className="font-bold text-neutral-800 flex items-center gap-2">
+            <Filter size={16} className="text-primary-700" />
+            الفلاتر
+          </h3>
+          {hasActiveFilters && (
+            <button
+              type="button"
+              onClick={resetFilters}
+              className="flex items-center gap-1 text-sm text-primary-700 hover:text-primary-900 font-medium"
+            >
+              <X size={14} /> مسح الكل
+            </button>
+          )}
+        </div>
+
+        <div className="grid grid-cols-1 md:grid-cols-4 gap-3 mb-4">
           <div className="md:col-span-2">
             <Input
-              placeholder="بحث برقم الإيصال أو رقم فاتورة المورد..."
+              placeholder="بحث بالاسم التجاري / العلمي / الباركود..."
               icon={Search}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
           </div>
+
           <select
-            value={statusFilter}
-            onChange={(e) => { setStatusFilter(e.target.value); setCurrentPage(1); }}
-            className="px-3 py-2 rounded-md border border-neutral-300 text-sm"
+            value={categoryFilter}
+            onChange={(e) => {
+              setCategoryFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-2 rounded-md border border-neutral-300 text-sm bg-white"
           >
-            <option value="">كل الحالات</option>
-            <option value="draft">مسودة</option>
-            <option value="received">مستلم</option>
-            <option value="cancelled">ملغى</option>
-          </select>
-          <select
-            value={supplierFilter}
-            onChange={(e) => { setSupplierFilter(e.target.value); setCurrentPage(1); }}
-            className="px-3 py-2 rounded-md border border-neutral-300 text-sm"
-          >
-            <option value="">كل الموردين</option>
-            {suppliers.map((s) => (
-              <option key={s.id || s._id} value={s.id || s._id}>{s.name}</option>
+            <option value="">كل التصنيفات</option>
+            {Object.entries(ITEM_CATEGORY_LABELS_AR || {}).map(([k, v]) => (
+              <option key={k} value={k}>
+                {v}
+              </option>
             ))}
           </select>
+
           <select
-            value={warehouseFilter}
-            onChange={(e) => { setWarehouseFilter(e.target.value); setCurrentPage(1); }}
-            className="px-3 py-2 rounded-md border border-neutral-300 text-sm"
+            value={manufacturerFilter}
+            onChange={(e) => {
+              setManufacturerFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-2 rounded-md border border-neutral-300 text-sm bg-white"
           >
-            <option value="">كل المخازن</option>
-            {warehouses.map((w) => (
-              <option key={w.id || w._id} value={w.id || w._id}>{w.name}</option>
+            <option value="">كل الشركات</option>
+            {manufacturers.map((m) => (
+              <option key={m} value={m}>
+                {m}
+              </option>
             ))}
           </select>
         </div>
-        {hasActiveFilters && (
-          <div className="mt-3 flex items-center justify-between text-sm">
-            <span className="text-neutral-600">{pagination.total} نتيجة</span>
-            <button
-              type="button"
-              onClick={clearFilters}
-              className="flex items-center gap-1 text-primary-700 hover:text-primary-900 font-medium"
-            >
-              <X size={14} /> مسح الفلاتر
-            </button>
-          </div>
-        )}
+
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mb-4">
+          <select
+            value={isActiveFilter}
+            onChange={(e) => {
+              setIsActiveFilter(e.target.value);
+              setPage(1);
+            }}
+            className="px-3 py-2 rounded-md border border-neutral-300 text-sm bg-white"
+          >
+            <option value="true">النشطة فقط</option>
+            <option value="false">غير النشطة فقط</option>
+            <option value="">الكل</option>
+          </select>
+        </div>
+
+        {/* Checkboxes */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-x-4 gap-y-1 pt-3 border-t border-neutral-200">
+          <CheckboxField
+            label="إخفاء الأصناف التجريبية"
+            hint="باركود يبدأ بـ ITM00 (بيانات seed)"
+            checked={prefs.hideTest}
+            onChange={(v) => updatePref('hideTest', v)}
+          />
+          <CheckboxField
+            label="إخفاء بلا مخزون"
+            hint="الأصناف التي لا يوجد لها دفعات صالحة"
+            checked={prefs.hideNoStock}
+            onChange={(v) => updatePref('hideNoStock', v)}
+            icon={Package}
+          />
+          <CheckboxField
+            label="إخفاء السعر الصفري"
+            hint="الأصناف التي سعرها = 0"
+            checked={prefs.hideZeroPrice}
+            onChange={(v) => updatePref('hideZeroPrice', v)}
+            icon={AlertTriangle}
+          />
+          <CheckboxField
+            label="إخفاء لم تُبع"
+            hint="لا توجد في أي فاتورة سابقة"
+            checked={prefs.hideUnsold}
+            onChange={(v) => updatePref('hideUnsold', v)}
+          />
+          <CheckboxField
+            label="إخفاء التكلفة"
+            hint="افتراضي: مخفية للمندوب/العميل"
+            checked={prefs.hideCost}
+            onChange={(v) => updatePref('hideCost', v)}
+            icon={prefs.hideCost ? EyeOff : Eye}
+          />
+          <CheckboxField
+            label="إظهار سعر العلبة"
+            checked={prefs.showPackaging}
+            onChange={(v) => updatePref('showPackaging', v)}
+            icon={Gift}
+          />
+          <CheckboxField
+            label="إظهار سعر أصغر وحدة"
+            checked={prefs.showSmallest}
+            onChange={(v) => updatePref('showSmallest', v)}
+            icon={Gift}
+          />
+          <CheckboxField
+            label="تجميع حسب التصنيف"
+            checked={prefs.groupByCategory}
+            onChange={(v) => updatePref('groupByCategory', v)}
+            icon={Layers}
+          />
+        </div>
       </div>
 
       {/* Error */}
       {error && (
-        <div className="bg-danger-50 border border-danger-200 rounded-lg p-4 flex items-center justify-between">
+        <div className="bg-danger-50 border border-danger-200 rounded-lg p-4 flex items-center justify-between print:hidden">
           <div className="flex items-center gap-2 text-danger-800">
-            <AlertCircle size={18} /><span className="text-sm">{error}</span>
+            <AlertTriangle size={18} />
+            <span className="text-sm">{error}</span>
           </div>
-          <Button variant="ghost" size="sm" onClick={loadReceipts}>إعادة المحاولة</Button>
+          <Button variant="ghost" size="sm" onClick={loadData}>
+            إعادة المحاولة
+          </Button>
         </div>
       )}
 
-      {/* Table */}
-      <Table
-        columns={columns}
-        data={receipts}
-        loading={loading && receipts.length === 0}
-        emptyMessage="لا توجد إيصالات استلام مطابقة"
-        rowKey="id"
-      />
-
-      {/* Pagination */}
-      {pagination.total > 0 && (
-        <Pagination
-          page={currentPage}
-          limit={currentLimit}
-          total={pagination.total}
-          onPageChange={setCurrentPage}
-          onLimitChange={(l) => { setCurrentLimit(l); setCurrentPage(1); }}
-        />
+      {/* Loading */}
+      {loading && lines.length === 0 && (
+        <Card>
+          <div className="p-12 text-center">
+            <Loading text="جاري تحميل قائمة الأسعار..." />
+          </div>
+        </Card>
       )}
 
-      {/* Modal: Create Form */}
-      <Modal
-        isOpen={isFormOpen}
-        onClose={() => setIsFormOpen(false)}
-        title="إيصال استلام جديد"
-        size="full"
-        closeOnOverlay={false}
-      >
-        <PurchaseReceiptForm
-          onSuccess={handleCreateSuccess}
-          onCancel={() => setIsFormOpen(false)}
-        />
-      </Modal>
-
-      {/* Modal: Print */}
-      {printReceipt && (
-        <PurchaseReceiptPrint
-          receipt={printReceipt}
-          company={{
-            name: 'شركة توب فارما التجارية لتوزيع الأدوية',
-            subtitle: 'أدوية - مستلزمات طبية - كوزمتك',
-            phone: '+249 123 456 789',
-            email: 'info@toppharma.sd',
-            address: 'الخرطوم - السودان',
-            logoUrl: '/logo.png',
-          }}
-          onClose={() => setPrintReceipt(null)}
-        />
-      )}
-
-      {/* Modal: Confirm */}
-      <Modal
-        isOpen={Boolean(confirmTarget)}
-        onClose={() => { setConfirmTarget(null); setConfirmFundId(''); }}
-        title="تأكيد استلام البضاعة"
-        size="md"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => { setConfirmTarget(null); setConfirmFundId(''); }} disabled={confirmProcessing}>
-              إلغاء
-            </Button>
-            <Button variant="primary" icon={CheckCircle2} onClick={handleConfirm} loading={confirmProcessing}>
-              تأكيد الاستلام
-            </Button>
-          </>
-        }
-      >
-        {confirmTarget && (
-          <div className="space-y-4">
-            <div className="bg-info-50 border border-info-200 rounded p-3 text-sm text-info-800 flex items-start gap-2">
-              <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
-              <div>
-                <p>عند التأكيد: تُضاف البضاعة للمخزون (مع البونص إن وُجد)، ويُسجَّل الدفع.</p>
-                {Number(confirmTarget.bonusTotal) > 0 && (
-                  <p className="mt-1 font-bold text-success-800">
-                    🎁 البونص: {formatNumber(confirmTarget.bonusTotal)} وحدة
-                  </p>
-                )}
-              </div>
-            </div>
-
-            <div className="bg-neutral-50 rounded p-3 space-y-2 text-sm">
-              <div className="flex justify-between">
-                <span>الإيصال:</span>
-                <span className="font-mono font-bold">{confirmTarget.receiptNumber}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>المورد:</span>
-                <span className="font-medium">{confirmTarget.supplier?.name}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>الإجمالي:</span>
-                <span className="numeric font-bold">{formatCurrency(confirmTarget.total)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>المدفوع:</span>
-                <span className="numeric text-success-700">{formatCurrency(confirmTarget.paidAmount || 0)}</span>
-              </div>
-              <div className="flex justify-between border-t pt-2">
-                <span className="font-bold">المتبقي:</span>
-                <span className="numeric font-bold text-danger-700">{formatCurrency(confirmTarget.remainingAmount || 0)}</span>
-              </div>
-            </div>
-
-            {/* اختيار الصندوق إن كان هناك دفع */}
-            {(confirmTarget.paymentType === 'cash' || Number(confirmTarget.remainingAmount) > 0) && cashFunds.length > 0 && (
-              <div>
-                <label className="block mb-1 text-sm font-medium">الصندوق (للدفع):</label>
-                <select
-                  value={confirmFundId}
-                  onChange={(e) => setConfirmFundId(e.target.value)}
-                  className="w-full px-3 py-2 rounded border border-neutral-300 text-sm"
-                >
-                  <option value="">— اختر —</option>
-                  {cashFunds.map((f) => (
-                    <option key={f.id || f._id} value={f.id || f._id}>
-                      {f.name} — رصيد: {formatCurrency(f.currentBalance || 0, false)}
-                    </option>
-                  ))}
-                </select>
-              </div>
+      {/* Empty */}
+      {!loading && lines.length === 0 && !error && (
+        <Card>
+          <div className="p-12 text-center">
+            <Tag size={48} className="mx-auto text-neutral-300 mb-3" />
+            <p className="text-neutral-700 font-bold">لا توجد أصناف مطابقة</p>
+            <p className="text-sm text-neutral-500 mt-1">
+              جرّب إلغاء بعض الفلاتر أو تغيير كلمة البحث.
+            </p>
+            {hasActiveFilters && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={resetFilters}
+                className="mt-4"
+              >
+                مسح كل الفلاتر
+              </Button>
             )}
           </div>
-        )}
-      </Modal>
+        </Card>
+      )}
 
-      {/* Modal: Cancel */}
-      <Modal
-        isOpen={Boolean(cancelTarget)}
-        onClose={() => { setCancelTarget(null); setCancelReason(''); }}
-        title="إلغاء الإيصال"
-        size="md"
-        footer={
-          <>
-            <Button variant="ghost" onClick={() => { setCancelTarget(null); setCancelReason(''); }} disabled={cancelProcessing}>
-              رجوع
-            </Button>
-            <Button variant="danger" onClick={handleCancel} loading={cancelProcessing}>
-              تأكيد الإلغاء
-            </Button>
-          </>
-        }
-      >
-        <div className="space-y-4">
-          <div className="bg-danger-50 border border-danger-200 rounded p-3 text-sm text-danger-800 flex items-start gap-2">
-            <AlertCircle size={18} className="flex-shrink-0 mt-0.5" />
-            <p>سيتم إلغاء الإيصال نهائياً. لا يمكن التراجع.</p>
-          </div>
-          <div>
-            <label className="block mb-1.5 text-sm font-medium text-neutral-700">سبب الإلغاء (اختياري)</label>
-            <textarea
-              value={cancelReason}
-              onChange={(e) => setCancelReason(e.target.value)}
-              rows={3}
-              className="w-full px-3 py-2 rounded-md border border-neutral-300 text-sm"
-              placeholder="اذكر سبب الإلغاء..."
-              maxLength={500}
-            />
-          </div>
+      {/* Grouped by category */}
+      {!loading && lines.length > 0 && prefs.groupByCategory && grouped && (
+        <div className="space-y-6">
+          {grouped.map(([catKey, catLines]) => {
+            const label = ITEM_CATEGORY_LABELS_AR?.[catKey] || catKey;
+            const subtotal = catLines.reduce(
+              (acc, l) => acc + (Number(l.basePrice) || 0),
+              0
+            );
+            const avg = catLines.length > 0 ? subtotal / catLines.length : 0;
+
+            return (
+              <div key={catKey}>
+                <div className="flex items-center justify-between mb-2 px-1">
+                  <h3 className="text-lg font-bold text-neutral-900 flex items-center gap-2">
+                    <Layers size={18} className="text-primary-700" />
+                    {label}
+                    <span className="text-sm font-medium text-neutral-500">
+                      ({formatNumber(catLines.length)})
+                    </span>
+                  </h3>
+                  <span className="text-xs text-neutral-600">
+                    متوسط السعر: {formatCurrency(avg, false)}
+                  </span>
+                </div>
+                <Table
+                  columns={baseColumns}
+                  data={catLines}
+                  rowKey="id"
+                  loading={false}
+                  emptyMessage="لا توجد أصناف"
+                />
+              </div>
+            );
+          })}
         </div>
-      </Modal>
+      )}
+
+      {/* Flat table */}
+      {!loading && lines.length > 0 && !prefs.groupByCategory && (
+        <Table
+          columns={baseColumns}
+          data={pageLines}
+          rowKey="id"
+          loading={false}
+          emptyMessage="لا توجد أصناف مطابقة"
+        />
+      )}
+
+      {/* Pagination (client-side) */}
+      {!loading && lines.length > 0 && (
+        <div className="print:hidden">
+          <Pagination
+            page={safePage}
+            limit={prefs.pageSize}
+            total={totalCount}
+            onPageChange={setPage}
+            onLimitChange={(l) => {
+              updatePref('pageSize', l);
+              setPage(1);
+            }}
+          />
+        </div>
+      )}
+
+      {/* Print-only footer */}
+      <div className="hidden print:block text-center text-xs text-neutral-600 mt-6 pt-4 border-t border-neutral-300">
+        <p>شركة توب فارما — قائمة الأسعار — {new Date().toLocaleDateString('ar-EG')}</p>
+        <p>
+          صفحة {safePage} من {totalPages} — {formatNumber(totalCount)} صنف
+        </p>
+      </div>
     </div>
   );
 }
 
-export default PurchaseReceiptsPage;
+export default PriceListReportPage;

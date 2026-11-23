@@ -214,12 +214,20 @@ function ItemsPage() {
           <Button variant="ghost" size="sm" icon={Eye} onClick={() => navigate(`/inventory/items/${row.id}`)} title="عرض">
             {''}
           </Button>
-          {/* ✅ #5: حركة الصنف */}
           <Button
             variant="ghost"
             size="sm"
             icon={History}
-            onClick={() => navigate(`/reports/item-movement/${row.id}`)}
+            onClick={() => {
+              const targetId = row._id || row.id;
+              // eslint-disable-next-line no-console
+              console.log('[Items] حركة الصنف — targetId:', targetId, 'row:', row);
+              if (!targetId || targetId === 'undefined' || targetId === 'null' || targetId === '') {
+                toast.error('معرّف الصنف مفقود. أعد تحميل الصفحة.');
+                return;
+              }
+              navigate(`/reports/item-movement/${targetId}`);
+            }}
             title="حركة الصنف (تتبع batch)"
             className="text-info-600 hover:bg-info-50"
           >

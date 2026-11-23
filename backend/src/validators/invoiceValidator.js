@@ -1,11 +1,10 @@
 /**
  * @file invoiceValidator.js
- * @description
- * مخططات Zod للتحقق من مدخلات فواتير المبيعات — Phase 2.5 + #3.
+ * @description مخططات Zod للتحقق من مدخلات فواتير المبيعات — Phase 2.5 + #3.
  *
- * ✅ v10.16 (2026-11-18) — #3 Installments:
- * - إضافة installments[] + installmentsMode + installmentsIntervalDays + firstDueDate
- * - إضافة registerInstallmentPaymentSchema (دفعة مخصصة لقصد)
+ * ✅ v11.2 (2026-11-22):
+ * - optionalObjectIdSchema: يقبل null (لأن InvoiceDetail يرسل null).
+ * - registerPaymentSchema.installmentIndex: يقبل null.
  */
 
 import { z } from 'zod';
@@ -15,7 +14,16 @@ import { z } from 'zod';
 // ============================================================
 
 const objectIdSchema = z.string().trim().regex(/^[0-9a-fA-F]{24}$/, 'المُعرّف غير صالح.');
-const optionalObjectIdSchema = z.string().trim().regex(/^[0-9a-fA-F]{24}$/, 'المُعرّف غير صالح.').optional().or(z.literal('').transform(() => undefined));
+
+// ✅ v11.2: يقبل null — لأن InvoiceDetail يرسل null عند عدم الاختيار
+const optionalObjectIdSchema = z
+  .union([
+    z.string().trim().regex(/^[0-9a-fA-F]{24}$/, 'المُعرّف غير صالح.'),
+    z.literal('').transform(() => undefined),
+    z.null().transform(() => undefined),
+  ])
+  .optional();
+
 const dateSchema = z.coerce.date({ invalid_type_error: 'تاريخ غير صالح.' });
 const optionalDateSchema = z.union([z.coerce.date({ invalid_type_error: 'تاريخ غير صالح.' }), z.null()]).optional();
 const nonNegativeNumberSchema = (defaultValue = 0) => z.coerce.number().min(0, 'القيمة لا يمكن أن تكون سالبة.').default(defaultValue);
@@ -35,6 +43,7 @@ const invoiceItemSchema = z.object({
   unitPrice: z.coerce.number().min(0, 'السعر لا يمكن أن يكون سالباً.'),
   total: z.coerce.number().min(0, 'الإجمالي لا يمكن أن يكون سالباً.'),
   unitCost: z.coerce.number().min(0, 'التكلفة لا يمكن أن تكون سالبة.').default(0),
+  unitType: z.enum(['base', 'packaging', 'smallest']).default('base').optional(),
 });
 
 const freeItemSchema = z.object({
@@ -52,9 +61,6 @@ const discountSchema = z.object({
   freeItems: z.array(freeItemSchema).default([]),
 });
 
-/**
- * ✅ #3: قسط مخصص (يُستخدم عند installmentsMode='custom').
- */
 const customInstallmentSchema = z.object({
   dueDate: dateSchema,
   amount: z.coerce.number().min(0.0001, 'مبلغ القسط يجب أن يكون أكبر من صفر.'),
@@ -77,7 +83,6 @@ const invoiceBaseSchema = z.object({
   paymentType: z.enum(['cash', 'credit', 'installments'], { errorMap: () => ({ message: 'نوع الدفع غير معتمد.' }) }),
   dueDate: optionalDateSchema,
   totalInstallments: z.coerce.number().int().min(0).default(0),
-  // ✅ #3: خيارات الأقساط
   installmentsMode: z.enum(['equal', 'custom']).optional(),
   installmentsIntervalDays: z.coerce.number().int().min(1).max(365).default(30).optional(),
   firstDueDate: optionalDateSchema,
@@ -105,11 +110,9 @@ export const createInvoiceSchema = invoiceBaseSchema
   .refine(
     (data) => {
       if (data.paymentType !== 'installments') return true;
-      // Equal mode → totalInstallments >= 2
       if (!data.installmentsMode || data.installmentsMode === 'equal') {
         return Number.isInteger(data.totalInstallments) && data.totalInstallments >= 2;
       }
-      // Custom mode → installments[] >= 2
       return Array.isArray(data.installments) && data.installments.length >= 2;
     },
     { message: 'الفواتير بالأقساط تتطلب عدد أقساط ≥ 2 (أو قائمة أقساط مخصصة).', path: ['totalInstallments'] }
@@ -155,7 +158,6 @@ export const createInvoiceSchema = invoiceBaseSchema
     message: 'المبلغ المدفوع لا يمكن أن يتجاوز إجمالي الفاتورة.',
     path: ['paidAmount'],
   })
-  // ✅ #3: للـ custom mode — مجموع الأقساط = الإجمالي
   .refine(
     (data) => {
       if (data.paymentType !== 'installments' || data.installmentsMode !== 'custom') return true;
@@ -218,7 +220,6 @@ export const finalizeInvoiceSchema = z
     paymentType: z.enum(['cash', 'credit', 'installments'], { errorMap: () => ({ message: 'نوع الدفع غير معتمد.' }) }),
     dueDate: optionalDateSchema,
     totalInstallments: z.coerce.number().int().min(0).default(0),
-    // ✅ #3
     installmentsMode: z.enum(['equal', 'custom']).optional(),
     installmentsIntervalDays: z.coerce.number().int().min(1).max(365).optional(),
     firstDueDate: optionalDateSchema,
@@ -269,11 +270,11 @@ export const listInvoicesQuerySchema = z.object({
   paymentType: z.enum(['cash', 'credit', 'installments']).optional(),
   overdue: queryBooleanSchema,
   unpaid: queryBooleanSchema,
-  dueSoon: queryBooleanSchema,      // ✅ #7 — للـ Dashboard
+  dueSoon: queryBooleanSchema,
   hasReturns: queryBooleanSchema,
   isDraft: queryBooleanSchema,
   hasPriceOverride: queryBooleanSchema,
-  hasInstallments: queryBooleanSchema,  // ✅ #3 — فلتر للفواتير بالأقساط
+  hasInstallments: queryBooleanSchema,
   dateFrom: optionalDateSchema,
   dateTo: optionalDateSchema,
   sortBy: z.enum(['createdAt', 'invoiceDate', 'total', 'paidAmount', 'remainingAmount', 'dueDate']).default('invoiceDate'),
@@ -288,15 +289,18 @@ export const cancelInvoiceSchema = z.object({
   cancelReason: z.string({ required_error: 'سبب الإلغاء مطلوب.' }).trim().min(2, 'سبب الإلغاء قصير جداً.').max(500, 'سبب الإلغاء طويل جداً.'),
 });
 
-/**
- * ✅ #3: مخطط الدفع (يدعم installmentIndex).
- */
 export const registerPaymentSchema = z.object({
   amount: z.coerce.number().min(0.0001, 'المبلغ يجب أن يكون أكبر من صفر.'),
   paymentMethod: z.enum(['cash', 'bank'], { errorMap: () => ({ message: 'طريقة الدفع غير معتمدة.' }) }),
   cashFundId: optionalObjectIdSchema,
   bankAccountId: optionalObjectIdSchema,
-  installmentIndex: z.coerce.number().int().positive().optional(),  // ✅ #3
+  // ✅ v11.2: يقبل null — لأن InvoiceDetail يرسل null عند عدم الاختيار
+  installmentIndex: z
+    .union([
+      z.coerce.number().int().positive(),
+      z.null().transform(() => undefined),
+    ])
+    .optional(),
   notes: optionalTextSchema(500),
   externalReference: z.string().trim().max(100).optional().or(z.literal('')),
   paidAt: optionalDateSchema,

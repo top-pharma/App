@@ -3,9 +3,14 @@
  * @description نموذج إنشاء / تعديل مسودة فاتورة.
  *
  * ✅ v10.10 (2026-11-22):
- * - إصلاح حرج: CashSelector + طريقة الدفع يظهران لـ cash + installments (كانا installments فقط).
- * - استعادة UI الأقساط: عدد الأقساط + دفعة مقدمة في الصف الرئيسي.
- * - الحفاظ على: dueDate للآجل فقط، لا أقساط في الآجل.
+ * - إصلاح حرج: CashSelector + طريقة الدفع يظهران لـ cash + installments.
+ * - استعادة UI الأقساط.
+ *
+ * ✅ v10.24 (2026-11-23) — Hotfix بنيوي:
+ * - إصلاح: buildPayload كان يلفّ كل المعالجات والـ JSX (خطأ 'export at top level').
+ * - رفع handlePaymentTypeChange/validate/handleSubmit/handleSaveDraft للـ component level.
+ * - حذف mappedItems الميتة (نسخة buildPayload القديمة).
+ * - buildPayload الحية: + unitType + parseFloat بدل parseInt (لدعم الكميات الكسرية).
  */
 
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -74,6 +79,7 @@ const InvoiceForm = ({
       expiry: it.expiry || null,
       quantity: it.quantity || 1,
       unit: it.unit || it.item?.units?.base?.name || 'وحدة',
+      unitType: it.unitType || 'base',
       unitPrice: it.unitPrice || 0,
       unitCost: it.unitCost || 0,
       total: it.total || 0,
@@ -92,16 +98,16 @@ const InvoiceForm = ({
   const [paymentMethod, setPaymentMethod] = useState(initialDraft?.paymentMethod || 'cash');
   const [cashFundId, setCashFundId] = useState('');
 
-  // ✅ v10.8: خصم
+  // خصم
   const [discountType, setDiscountType] = useState(initialDraft?.discount?.type || '');
   const [discountValue, setDiscountValue] = useState(initialDraft?.discount?.value || 0);
   const [discountReason, setDiscountReason] = useState(initialDraft?.discount?.reason || '');
 
-  // ─── ملاحظات + override ───
+  // ملاحظات + override
   const [notes, setNotes] = useState(initialDraft?.notes || '');
   const [overrideReason, setOverrideReason] = useState('');
 
-  // ✅ #3: خيارات الأقساط
+  // خيارات الأقساط
   const [installmentsMode, setInstallmentsMode] = useState('equal');
   const [installmentsIntervalDays, setInstallmentsIntervalDays] = useState(10);
   const [firstDueDate, setFirstDueDate] = useState('');
@@ -152,7 +158,6 @@ const InvoiceForm = ({
     return Number(paidAmount) || 0;
   }, [paymentType, total, paidAmount]);
 
-  // ✅ #3: معاينة الأقساط
   const previewInstallments = useMemo(() => {
     if (paymentType !== 'installments') return [];
     if (installmentsMode === 'custom') {
@@ -261,7 +266,7 @@ const InvoiceForm = ({
   }, [showItemResults]);
 
   // ═══════════════════════════════════════════════════════════════
-  // Handlers
+  // Handlers (component-level)
   // ═══════════════════════════════════════════════════════════════
 
   const handlePickItem = (item) => {
@@ -277,7 +282,7 @@ const InvoiceForm = ({
 
   const handleFefoSelect = (batchData) => {
     if (!batchData) return;
-    const qty = parseInt(batchData.quantity, 10) || 1;
+    const qty = parseFloat(batchData.quantity) || 1;
     const price = Number(batchData.unitPrice) || 0;
     const computedTotal = Math.round(qty * price * 100) / 100;
     const unit = batchData.unit || selectedItemForFefo?.units?.base?.name || 'وحدة';
@@ -289,6 +294,7 @@ const InvoiceForm = ({
       expiry: batchData.expiry || null,
       quantity: qty,
       unit,
+      unitType: batchData.unitType || 'base',
       unitPrice: price,
       unitCost: Number(batchData.unitCost) || 0,
       total: computedTotal,
@@ -321,10 +327,6 @@ const InvoiceForm = ({
     }
   };
 
-  // ═══════════════════════════════════════════════════════════════
-  // Validation
-  // ═══════════════════════════════════════════════════════════════
-
   const validate = () => {
     if (!pharmacy) { showToast('اختر الصيدلية', 'error'); return false; }
     if (!salesRep) { showToast('اختر المندوب', 'error'); return false; }
@@ -336,7 +338,6 @@ const InvoiceForm = ({
     if (paymentType === 'credit' && !dueDate) {
       showToast('حدد تاريخ الاستحقاق', 'error'); return false;
     }
-    // دفعة نقدية تحتاج صندوق
     if (effectivePaidAmount > 0 && paymentType !== 'credit' && paymentMethod === 'cash' && !cashFundId) {
       showToast('اختر الصندوق', 'error'); return false;
     }
@@ -367,17 +368,14 @@ const InvoiceForm = ({
     return true;
   };
 
-  // ═══════════════════════════════════════════════════════════════
-  // buildPayload
-  // ═══════════════════════════════════════════════════════════════
-
   const buildPayload = () => {
     const mappedItems = items.map((it) => ({
       item: it.itemId || it.item?._id || it.item,
       batch: it.batch || FEFO_AUTO_BATCH,
       expiry: it.expiry || undefined,
-      quantity: parseInt(it.quantity, 10) || 1,
+      quantity: parseFloat(it.quantity) || 1,
       unit: it.unit || it.item?.units?.base?.name || 'وحدة',
+      unitType: it.unitType || 'base',
       unitPrice: Number(it.unitPrice),
       total: Number(it.total) || Math.round(Number(it.quantity) * Number(it.unitPrice) * 100) / 100,
       unitCost: Number(it.unitCost || 0),
@@ -437,10 +435,6 @@ const InvoiceForm = ({
 
     return payload;
   };
-
-  // ═══════════════════════════════════════════════════════════════
-  // Submit
-  // ═══════════════════════════════════════════════════════════════
 
   const handleSubmit = async (e) => {
     e?.preventDefault?.();
@@ -639,11 +633,9 @@ const InvoiceForm = ({
         )}
       </Section>
 
-      {/* ═══ 4. الدفع ═══ */}
+      {/* 4. الدفع */}
       <Section title="الدفع" icon={CreditCard}>
-        {/* ✅ v10.10: الصف الرئيسي — type + dueDate (للآجل) + installments info */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {/* نوع الدفع */}
           <Select
             label="نوع الدفع" required value={paymentType}
             onChange={(e) => handlePaymentTypeChange(e.target.value)}
@@ -654,7 +646,6 @@ const InvoiceForm = ({
             ]}
           />
 
-          {/* ✅ #3: تاريخ الاستحقاق — للآجل فقط */}
           {paymentType === 'credit' && (
             <Input
               label="تاريخ الاستحقاق *"
@@ -665,7 +656,6 @@ const InvoiceForm = ({
             />
           )}
 
-          {/* ✅ v10.10: عدد الأقساط — للوضع المتساوي (في الصف الرئيسي — كما v10.8) */}
           {paymentType === 'installments' && installmentsMode === 'equal' && (
             <Input
               label="عدد الأقساط *"
@@ -678,7 +668,6 @@ const InvoiceForm = ({
             />
           )}
 
-          {/* ✅ v10.10: عدد الأقساط — للوضع اليدوي (قراءة فقط — في الصف الرئيسي) */}
           {paymentType === 'installments' && installmentsMode === 'custom' && (
             <div className="flex flex-col justify-center bg-neutral-50 border border-neutral-200 rounded-md p-2">
               <span className="text-xs text-neutral-500">عدد الأقساط:</span>
@@ -686,7 +675,6 @@ const InvoiceForm = ({
             </div>
           )}
 
-          {/* ✅ v10.10: دفعة مقدمة — للأقساط (في الصف الرئيسي — كما v10.8) */}
           {paymentType === 'installments' && (
             <Input
               label="دفعة مقدمة (اختياري)"
@@ -699,7 +687,6 @@ const InvoiceForm = ({
             />
           )}
 
-          {/* ✅ v10.10: للآجل — معلومة آخر تاريخ (إن وُجد) */}
           {paymentType === 'installments' && lastInstallmentDate && (
             <div className="flex flex-col justify-center bg-info-50 border border-info-200 rounded-md p-2">
               <span className="text-xs text-info-700">آخر قسط يستحق في:</span>
@@ -708,7 +695,6 @@ const InvoiceForm = ({
           )}
         </div>
 
-        {/* ✅ رسالة توضيحية للآجل */}
         {paymentType === 'credit' && (
           <div className="mt-3 bg-info-50 border border-info-200 rounded-md p-2 text-xs text-info-800 flex items-start gap-2">
             <AlertCircle size={14} className="flex-shrink-0 mt-0.5" />
@@ -718,7 +704,6 @@ const InvoiceForm = ({
           </div>
         )}
 
-        {/* المجاميع */}
         <div className="mt-3 bg-neutral-50 border border-neutral-200 rounded-md p-3 space-y-1">
           <div className="flex justify-between text-sm">
             <span className="text-neutral-600">المجموع الفرعي:</span>
@@ -736,7 +721,6 @@ const InvoiceForm = ({
           </div>
         </div>
 
-        {/* ═══ ✅ v10.10: إصلاح حرج — طريقة الدفع + الصندوق لـ cash + installments ═══ */}
         {effectivePaidAmount > 0 && paymentType !== 'credit' && (
           <div className="mt-3 grid grid-cols-1 md:grid-cols-3 gap-3">
             <Select
@@ -759,7 +743,6 @@ const InvoiceForm = ({
           </div>
         )}
 
-        {/* ═══ قسم الأقساط ═══ */}
         {paymentType === 'installments' && (
           <div className="mt-4 bg-info-50 border border-info-200 rounded-lg p-3 space-y-3">
             <div className="flex items-center gap-2">
@@ -767,7 +750,6 @@ const InvoiceForm = ({
               <h4 className="text-sm font-bold text-info-900">جدول الأقساط</h4>
             </div>
 
-            {/* خيارات: متساوية/متفاوتة */}
             <div className="flex gap-2 text-xs">
               <button
                 type="button"
@@ -804,7 +786,6 @@ const InvoiceForm = ({
               </button>
             </div>
 
-            {/* إعدادات متساوية */}
             {installmentsMode === 'equal' && (
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 <Input
@@ -825,7 +806,6 @@ const InvoiceForm = ({
               </div>
             )}
 
-            {/* إعدادات متفاوتة */}
             {installmentsMode === 'custom' && (
               <div className="space-y-2">
                 <div className="overflow-x-auto">
@@ -902,7 +882,6 @@ const InvoiceForm = ({
               </div>
             )}
 
-            {/* معاينة المجاميع */}
             {previewInstallments.length > 0 && (
               <div className={`mt-2 p-2 rounded text-xs ${customSumMismatch ? 'bg-danger-50 border border-danger-200' : 'bg-white border border-info-200'}`}>
                 <div className="flex justify-between">

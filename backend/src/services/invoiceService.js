@@ -134,18 +134,41 @@ const calculateIssuedCost = (issuedLots) => {
 };
 
 /**
- * يصرف المخزون عبر bulkIssueStock ثم يبني invoice items الحقيقية.
+ * ✅ v10.24: دعم unitType (base/packaging/smallest)
  */
 const issueStockAndBuildItems = async ({ items, warehouseId, user }) => {
+  // ✅ تحويل الكميات للوحدة الأساسية
   const lines = items.map((it) => {
     const requestedBatch =
       it.batch && it.batch !== 'FEFO-AUTO' ? String(it.batch).trim().toUpperCase() : null;
 
+    const unitType = it.unitType || 'base';
+    let quantity = Number(it.quantity);
+    let unitPrice = Number(it.unitPrice);
+    let unitCost = Number(it.unitCost || 0);
+
+    // ✅ تحويل للوحدة الأساسية
+    if (unitType === 'packaging') {
+      const contains = Number(it.units?.packaging?.contains || 1);
+      quantity *= contains;
+      unitPrice /= contains;
+      unitCost /= contains;
+    } else if (unitType === 'smallest') {
+      const contains = Number(it.units?.smallest?.contains || 1);
+      quantity *= contains;
+      unitPrice /= contains;
+      unitCost /= contains;
+    }
+
     return {
       itemId: it.item,
-      quantity: Number(it.quantity),
+      quantity,           // الكمية بالوحدة الأساسية
       batch: requestedBatch,
-      _requestedUnitPrice: Number(it.unitPrice),
+      _requestedUnitPrice: unitPrice,
+      _unitCost: unitCost,
+      _originalQuantity: Number(it.quantity),
+      _originalUnit: it.unit || 'وحدة',
+      _unitType: unitType,
     };
   });
 
@@ -174,7 +197,7 @@ const issueStockAndBuildItems = async ({ items, warehouseId, user }) => {
 
     for (const b of batches) {
       const qty = Number(b.quantity);
-      const unitCost = Number(b.unitCost || 0);
+      const unitCost = Number(b.unitCost || line._unitCost || 0);
       const unitPrice = line._requestedUnitPrice;
       const lineTotal = round2(qty * unitPrice);
 
@@ -192,7 +215,7 @@ const issueStockAndBuildItems = async ({ items, warehouseId, user }) => {
         batch: b.batch,
         expiry: b.expiry || null,
         quantity: qty,
-        unit: originalItem.unit || '',
+        unit: originalItem.unit || line._originalUnit,
         unitPrice,
         total: lineTotal,
         unitCost,

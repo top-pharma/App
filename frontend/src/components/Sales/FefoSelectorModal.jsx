@@ -3,18 +3,19 @@
  * @description
  * نافذة اختيار دفعة بـ FEFO — Phase 2.5 (مع تقييد السعر).
  *
- * ⚠️ إضافة Phase 2.5:
- * - ✅ يعرض `priceLimits` لكل دفعة (min/max).
- * - ✅ يُنبّه إذا السعر < الحد الموصى به.
- * - ✅ يطلب `overrideReason` إلزامياً عند التجاوز.
- * - ✅ يمنع المستخدم بلا صلاحية من التجاوز.
- * - ✅ Cache + حساب FEFO محلي (كما كان).
+ * ✅ v10.24 (2026-11-23):
+ * - إصلاح STOCK_ISSUE_FAILED: FEFO mode → batch: 'FEFO-AUTO' (بدل firstBatch.batch)
+ * - إضافة unit selector (base/packaging/smallest) — طلب 2
+ * - زيادة حجم Inputs (text-lg py-3) — طلب 1
+ * - عرض الدفعات المختارة FEFO (سيصرف من: A (17) + B (3))
+ * - إظهار "الكمية المطلوبة" في header
+ * - تحذير إذا quantity > totalAvailable
  */
 
 import { useEffect, useMemo, useState } from 'react';
 import {
   Package, AlertCircle, CheckCircle2, Sparkles, Loader2,
-  Shield, Lock,
+  Shield, Lock, Layers,
 } from 'lucide-react';
 
 import * as stocksAPI from '../../api/stocksAPI.js';
@@ -26,14 +27,13 @@ import Input from '../UI/Input.jsx';
 import Modal from '../UI/Modal.jsx';
 import { formatCurrency, formatDate } from '../../utils/formatters.js';
 
-// ═══════════════════════════════════════════════
-// 1. Cache على مستوى الموديول
-// ═══════════════════════════════════════════════
+const FEFO_AUTO_BATCH = 'FEFO-AUTO';
+
 const batchesCache = new Map();
 
-// ═══════════════════════════════════════════════
-// 2. مكونات مساعدة
-// ═══════════════════════════════════════════════
+/* ═══════════════════════════════════════════════
+ * مكونات مساعدة
+ * ═══════════════════════════════════════════════ */
 
 function DaysUntil({ date }) {
   if (!date) return <span className="text-neutral-400">—</span>;
@@ -44,12 +44,8 @@ function DaysUntil({ date }) {
   return <span className="text-neutral-600">{days} يوم</span>;
 }
 
-/**
- * بطاقة الحد الأدنى للسعر.
- */
 function PriceLimitsBadge({ limits }) {
   if (!limits) return null;
-
   const hasCost = limits.cost > 0;
   const isNearExpiry = limits.isNearExpiry;
 
@@ -93,42 +89,75 @@ function PriceLimitsBadge({ limits }) {
   );
 }
 
-// ═══════════════════════════════════════════════
-// 3. المكون الرئيسي
-// ═══════════════════════════════════════════════
+/* ═══════════════════════════════════════════════
+ * المكون الرئيسي
+ * ═══════════════════════════════════════════════ */
 
 function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initialQuantity = 1 }) {
   const toast = useToast();
   const { isAdmin, isAccountant } = useAuth();
-
-  // ✅ فحص صلاحية تجاوز السعر
   const canOverridePrice = isAdmin || isAccountant;
 
-  // ─── الحالة ───
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [batches, setBatches] = useState([]);
   const [totalAvailable, setTotalAvailable] = useState(0);
   const [itemData, setItemData] = useState(null);
 
-  // ─── اختيار المستخدم ───
   const [mode, setMode] = useState('fefo');
   const [selectedBatch, setSelectedBatch] = useState(null);
   const [quantity, setQuantity] = useState(String(initialQuantity || 1));
   const [unitPrice, setUnitPrice] = useState('');
   const [overrideReason, setOverrideReason] = useState('');
+  const [selectedUnit, setSelectedUnit] = useState('base');
 
   const itemId = item?._id || item?.id;
 
-  // ═══════════════════════════════════════════════
-  // 4. جلب البيانات
-  // ═══════════════════════════════════════════════
+  // ✅ الوحدات المتاحة
+  const unitOptions = useMemo(() => {
+    const u = itemData?.units || item?.units || {};
+    const opts = [];
+    if (u.base?.name) {
+      opts.push({
+        value: 'base',
+        label: u.base.name,
+        price: u.base.price || 0,
+        contains: u.base.contains || 1,
+        cost: u.base.cost || 0,
+      });
+    }
+    if (u.packaging?.name) {
+      opts.push({
+        value: 'packaging',
+        label: u.packaging.name,
+        price: u.packaging.price || 0,
+        contains: u.packaging.contains || 1,
+        cost: u.packaging.cost || 0,
+      });
+    }
+    if (u.smallest?.name) {
+      opts.push({
+        value: 'smallest',
+        label: u.smallest.name,
+        price: u.smallest.price || 0,
+        contains: u.smallest.contains || 1,
+        cost: u.smallest.cost || 0,
+      });
+    }
+    return opts;
+  }, [itemData, item]);
+
+  const selectedUnitInfo = useMemo(
+    () => unitOptions.find((o) => o.value === selectedUnit) || unitOptions[0],
+    [unitOptions, selectedUnit]
+  );
+
+  /* ─── جلب البيانات ─── */
   useEffect(() => {
     if (!isOpen || !itemId || !warehouseId) return undefined;
 
     const cacheKey = `${itemId}:${warehouseId}`;
 
-    // من Cache
     if (batchesCache.has(cacheKey)) {
       const cached = batchesCache.get(cacheKey);
       setBatches(cached.batches);
@@ -140,6 +169,7 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
       setSelectedBatch(null);
       setQuantity(String(initialQuantity || 1));
       setOverrideReason('');
+      setSelectedUnit('base');
       if (cached.batches[0]) {
         setUnitPrice(String(cached.batches[0].effectiveUnitPrice ?? cached.batches[0].unitPrice ?? 0));
       }
@@ -155,7 +185,6 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
         const result = await stocksAPI.getBatchesWithFefo({
           itemId, warehouseId, quantity: 0,
         });
-
         if (cancelled) return;
 
         setBatches(result.batches || []);
@@ -165,6 +194,7 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
         setSelectedBatch(null);
         setQuantity(String(initialQuantity || 1));
         setOverrideReason('');
+        setSelectedUnit('base');
         if (result.batches?.[0]) {
           setUnitPrice(String(result.batches[0].effectiveUnitPrice ?? result.batches[0].unitPrice ?? 0));
         }
@@ -183,12 +213,9 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
     })();
 
     return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, itemId, warehouseId]);
+  }, [isOpen, itemId, warehouseId, initialQuantity]);
 
-  // ═══════════════════════════════════════════════
-  // 5. حساب FEFO محلياً
-  // ═══════════════════════════════════════════════
+  /* ─── FEFO preview ─── */
   const fefoPreview = useMemo(() => {
     const qty = parseFloat(quantity) || 0;
     if (qty <= 0 || batches.length === 0) return [];
@@ -208,35 +235,24 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
     return result;
   }, [batches, quantity]);
 
-  // ═══════════════════════════════════════════════
-  // 6. الحسابات + فحص السعر
-  // ═══════════════════════════════════════════════
+  /* ─── الحسابات ─── */
   const quantityNum = parseFloat(quantity) || 0;
   const unitPriceNum = parseFloat(unitPrice) || 0;
   const lineTotal = Math.round(quantityNum * unitPriceNum * 100) / 100;
   const isInsufficient = quantityNum > totalAvailable;
 
-  // ✅ فحص السعر مقابل الحدود
+  /* ─── فحص السعر ─── */
   const priceCheck = useMemo(() => {
     if (batches.length === 0 || unitPriceNum <= 0) {
       return { status: 'OK', limits: null };
     }
-
-    // نستخدم priceLimits من أول دفعة FEFO (أو الدفعة المختارة يدوياً)
     const refBatch = mode === 'manual' && selectedBatch
       ? batches.find((b) => b.batch === selectedBatch || b.id === selectedBatch)
       : fefoPreview[0] || batches[0];
-
-    if (!refBatch?.priceLimits) {
-      return { status: 'OK', limits: null };
-    }
-
+    if (!refBatch?.priceLimits) return { status: 'OK', limits: null };
     const limits = refBatch.priceLimits;
     const price = unitPriceNum;
-
-    if (price < limits.absoluteMin - 0.01) {
-      return { status: 'BLOCKED', limits, reason: 'under_cost' };
-    }
+    if (price < limits.absoluteMin - 0.01) return { status: 'BLOCKED', limits, reason: 'under_cost' };
     if (price < limits.recommendedMin - 0.01) {
       return {
         status: canOverridePrice ? 'WARN_OVERRIDE' : 'BLOCKED',
@@ -247,9 +263,15 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
     return { status: 'OK', limits };
   }, [batches, mode, selectedBatch, fefoPreview, unitPriceNum, canOverridePrice]);
 
-  // ═══════════════════════════════════════════════
-  // 7. التأكيد
-  // ═══════════════════════════════════════════════
+  /* ─── عند تغيير الوحدة → تحديث السعر ─── */
+  useEffect(() => {
+    if (!selectedUnitInfo) return;
+    // السعر من الوحدة المختارة (أو fallback)
+    const price = selectedUnitInfo.price || 0;
+    if (price > 0) setUnitPrice(String(price));
+  }, [selectedUnit, selectedUnitInfo]);
+
+  /* ─── التأكيد ─── */
   const handleConfirm = () => {
     if (quantityNum <= 0) {
       toast.error('الكمية يجب أن تكون أكبر من صفر.');
@@ -276,20 +298,19 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
       return;
     }
 
-    // ⚠️ Phase A: نُمرّر itemId + itemName + unitCost + isBelowRecommended
-    const refBatch =
-      mode === 'manual' && selectedBatch
-        ? batches.find((b) => b.batch === selectedBatch || b.id === selectedBatch)
-        : fefoPreview[0] || batches[0];
+    const refBatch = mode === 'manual' && selectedBatch
+      ? batches.find((b) => b.batch === selectedBatch || b.id === selectedBatch)
+      : fefoPreview[0] || batches[0];
 
     const basePayload = {
-      itemId: itemId,
+      itemId,
       itemName: item?.tradeName || item?.name || '—',
-      unitCost: refBatch?.unitCost || 0,
+      unitCost: selectedUnitInfo?.cost || refBatch?.unitCost || 0,
       unitPrice: unitPriceNum,
       quantity: quantityNum,
-      overrideReason:
-        priceCheck.status === 'WARN_OVERRIDE' ? overrideReason.trim() : undefined,
+      unit: selectedUnitInfo?.label || 'وحدة',
+      unitType: selectedUnit,
+      overrideReason: priceCheck.status === 'WARN_OVERRIDE' ? overrideReason.trim() : undefined,
       isBelowRecommended: priceCheck.status === 'WARN_OVERRIDE',
     };
 
@@ -307,21 +328,16 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
         expiry: batchData.expiry,
       });
     } else {
-      // ⚠️ Phase A.4: Zod يرفض batch=null — نستخدم fefoPreview[0].batch
-      // invoiceService يستخدم bulkIssueStock ويختار الدفعات الحقيقية،
-      // لكن Zod يحتاج string في البداية.
-      const firstBatch = fefoPreview[0] || batches[0];
+      // ✅ إصلاح STOCK_ISSUE_FAILED: batch = FEFO-AUTO
       onSelect({
         ...basePayload,
-        batch: firstBatch?.batch || null,
-        expiry: firstBatch?.expiry || null,
+        batch: FEFO_AUTO_BATCH,
+        expiry: fefoPreview[0]?.expiry || batches[0]?.expiry || null,
       });
     }
   };
 
-  // ═══════════════════════════════════════════════
-  // 8. العرض
-  // ═══════════════════════════════════════════════
+  /* ─── العرض ─── */
   return (
     <Modal
       isOpen={isOpen}
@@ -342,7 +358,6 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
       }
     >
       <div className="space-y-4">
-        {/* Loading */}
         {loading && (
           <div className="flex items-center justify-center py-12 text-neutral-600">
             <Loader2 size={24} className="animate-spin ml-2" />
@@ -350,7 +365,6 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
           </div>
         )}
 
-        {/* Error */}
         {error && !loading && (
           <div className="flex items-start gap-2 bg-danger-50 border border-danger-200 rounded-md p-3 text-sm text-danger-800">
             <AlertCircle size={18} className="flex-shrink-0 mt-0.5" />
@@ -358,7 +372,6 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
           </div>
         )}
 
-        {/* Empty */}
         {!loading && !error && batches.length === 0 && (
           <div className="text-center py-8">
             <Package size={48} className="mx-auto text-neutral-400 mb-3" />
@@ -367,7 +380,6 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
           </div>
         )}
 
-        {/* Content */}
         {!loading && !error && batches.length > 0 && (
           <>
             {/* ملخص */}
@@ -412,7 +424,27 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
               </button>
             </div>
 
-            {/* الكمية والسعر */}
+            {/* الوحدة */}
+            {unitOptions.length > 1 && (
+              <div>
+                <label className="block mb-1.5 text-sm font-medium text-neutral-700 flex items-center gap-1">
+                  <Layers size={14} /> الوحدة
+                </label>
+                <select
+                  value={selectedUnit}
+                  onChange={(e) => setSelectedUnit(e.target.value)}
+                  className="w-full px-3 py-3 rounded-md border border-neutral-300 text-base"
+                >
+                  {unitOptions.map((u) => (
+                    <option key={u.value} value={u.value}>
+                      {u.label} — {formatCurrency(u.price, false)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+
+            {/* الكمية والسعر — ✅ حجم أكبر */}
             <div className="grid grid-cols-2 gap-3">
               <Input
                 label="الكمية المطلوبة"
@@ -422,6 +454,7 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
                 min="0.01"
                 step="any"
                 required
+                className="text-lg py-3"
               />
               <Input
                 label="سعر البيع للوحدة"
@@ -431,6 +464,7 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
                 min="0"
                 step="any"
                 required
+                className="text-lg py-3"
                 error={
                   priceCheck.status === 'BLOCKED'
                     ? priceCheck.reason === 'under_cost'
@@ -441,19 +475,15 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
               />
             </div>
 
-            {/* priceLimits */}
             {priceCheck.limits && <PriceLimitsBadge limits={priceCheck.limits} />}
 
-            {/* تحذير التجاوز */}
             {priceCheck.status === 'WARN_OVERRIDE' && (
               <div className="bg-warning-50 border-2 border-warning-300 rounded-md p-3 space-y-2">
                 <div className="flex items-start gap-2">
                   <AlertCircle size={18} className="text-warning-700 flex-shrink-0 mt-0.5" />
                   <div className="text-sm text-warning-900">
                     <p className="font-bold">⚠️ السعر أقل من الحد الموصى به</p>
-                    <p className="text-xs mt-1">
-                      هذا يتطلب صلاحية تجاوز. سيُنبَّه الأدمن بعد الحفظ.
-                    </p>
+                    <p className="text-xs mt-1">هذا يتطلب صلاحية تجاوز. سيُنبَّه الأدمن بعد الحفظ.</p>
                   </div>
                 </div>
                 <div>
@@ -473,7 +503,6 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
               </div>
             )}
 
-            {/* محظور */}
             {priceCheck.status === 'BLOCKED' && (
               <div className="bg-danger-50 border-2 border-danger-300 rounded-md p-3 flex items-start gap-2">
                 <Lock size={18} className="text-danger-700 flex-shrink-0 mt-0.5" />
@@ -488,7 +517,6 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
               </div>
             )}
 
-            {/* عدم الكفاية */}
             {isInsufficient && (
               <div className="flex items-start gap-2 bg-danger-50 border border-danger-200 rounded p-3 text-sm text-danger-800">
                 <AlertCircle size={18} className="flex-shrink-0 mt-0.5" />
@@ -516,6 +544,7 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
                     {batches.map((batch) => {
                       const isFefoPick = fefoPreview.some((f) => f.id === batch.id || f.batch === batch.batch);
                       const isSelected = selectedBatch === batch.batch || selectedBatch === batch.id;
+                      const fefoTake = fefoPreview.find((f) => f.id === batch.id || f.batch === batch.batch)?.take;
                       return (
                         <tr
                           key={batch.id}
@@ -546,7 +575,8 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
                           <td className="px-3 py-2 text-center">
                             {isFefoPick && (
                               <span className="inline-flex items-center gap-1 text-xs text-primary-700 font-bold">
-                                <CheckCircle2 size={14} />مقترح
+                                <CheckCircle2 size={14} />
+                                {mode === 'fefo' && fefoTake ? `${fefoTake}` : 'مقترح'}
                               </span>
                             )}
                           </td>
@@ -558,17 +588,23 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
               </div>
             </div>
 
-            {/* شرح FEFO */}
+            {/* ✅ إظهار الدفعات المختارة */}
             {mode === 'fefo' && (
               <div className="flex items-start gap-2 bg-primary-50 border border-primary-200 rounded p-3 text-sm text-primary-800">
                 <Sparkles size={18} className="flex-shrink-0 mt-0.5" />
-                <div>
-                  <p className="font-bold mb-1">سيتم اختيار الدفعات تلقائياً</p>
+                <div className="flex-1">
+                  <p className="font-bold mb-1">FEFO تلقائي — سيتم اختيار الدفعات</p>
                   {fefoPreview.length > 0 ? (
-                    <p className="text-xs">
-                      النظام سيصرف من <strong>{fefoPreview.length}</strong> دفعة (الأقرب انتهاءً أولاً)
-                      {fefoPreview.length > 1 && ' — سيتم تقسيم الكمية تلقائياً'}.
-                    </p>
+                    <div className="text-xs space-y-1">
+                      <p>سيصرف من <strong>{fefoPreview.length}</strong> دفعة:</p>
+                      <ul className="list-disc list-inside mt-1 space-y-0.5">
+                        {fefoPreview.map((f) => (
+                          <li key={f.id || f.batch}>
+                            <span className="font-mono">{f.batch}</span> — <strong>{f.take}</strong> (متاح: {f.quantity})
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
                   ) : (
                     <p className="text-xs">أدخل الكمية أولاً لعرض توصية FEFO الدقيقة.</p>
                   )}
@@ -576,7 +612,6 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
               </div>
             )}
 
-            {/* تحذير الاختيار اليدوي */}
             {mode === 'manual' && selectedBatch && (
               <div className="flex items-start gap-2 bg-warning-50 border border-warning-200 rounded p-3 text-sm text-warning-800">
                 <AlertCircle size={18} className="flex-shrink-0 mt-0.5" />

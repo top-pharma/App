@@ -70,6 +70,7 @@ export async function getAllDueInstallments(params = {}) {
   const items = [];
 
   for (const inv of invoices) {
+  if (inv.status === 'cancelled' || inv.status === 'draft') continue;
     if (!Array.isArray(inv.installments)) continue;
 
     for (const inst of inv.installments) {
@@ -87,6 +88,7 @@ export async function getAllDueInstallments(params = {}) {
       items.push({
         invoiceId: inv._id,
         invoiceNumber: inv.invoiceNumber,
+        invoiceStatus: inv.status,
         pharmacy: inv.pharmacy,
         salesRep: inv.salesRep,
         invoiceDate: inv.invoiceDate,

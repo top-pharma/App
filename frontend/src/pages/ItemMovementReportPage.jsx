@@ -69,7 +69,8 @@ export default function ItemMovementReportPage() {
         batch: batch || undefined,
         type: type || undefined,
       });
-      setData(result);
+      // ✅ result = { success, data: { item, movements, totals, byBatch, batchPharmacies } }
+      setData(result?.data || result);
     } catch (err) {
       const msg = err?.error?.message || err?.message || 'فشل تحميل التقرير.';
       setError(msg);
@@ -160,51 +161,23 @@ export default function ItemMovementReportPage() {
       </div>
 
       {/* Stats */}
-      {data && (
+      {data && data.totals && (
         <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
           <Card>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-primary-50 text-primary-700 flex items-center justify-center">
-                <Package size={20} />
-              </div>
-              <div>
-                <p className="text-xs text-neutral-500">إجمالي الحركات</p>
-                <p className="text-xl font-bold numeric">{formatNumber(data.totals.movementsCount)}</p>
-              </div>
-            </div>
+            <p className="text-xs text-neutral-500">إجمالي الحركات</p>
+            <p className="text-xl font-bold numeric">{formatNumber(data.totals.movementsCount || 0)}</p>
           </Card>
           <Card>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-success-50 text-success-700 flex items-center justify-center">
-                <TrendingUp size={20} />
-              </div>
-              <div>
-                <p className="text-xs text-neutral-500">إجمالي الدخول</p>
-                <p className="text-xl font-bold numeric text-success-700">{formatNumber(data.totals.totalIn)}</p>
-              </div>
-            </div>
+            <p className="text-xs text-neutral-500">إجمالي الدخول</p>
+            <p className="text-xl font-bold numeric text-success-700">{formatNumber(data.totals.totalIn || 0)}</p>
           </Card>
           <Card>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-danger-50 text-danger-700 flex items-center justify-center">
-                <TrendingDown size={20} />
-              </div>
-              <div>
-                <p className="text-xs text-neutral-500">إجمالي الخروج</p>
-                <p className="text-xl font-bold numeric text-danger-700">{formatNumber(data.totals.totalOut)}</p>
-              </div>
-            </div>
+            <p className="text-xs text-neutral-500">إجمالي الخروج</p>
+            <p className="text-xl font-bold numeric text-danger-700">{formatNumber(data.totals.totalOut || 0)}</p>
           </Card>
           <Card>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-lg bg-info-50 text-info-700 flex items-center justify-center">
-                <Building2 size={20} />
-              </div>
-              <div>
-                <p className="text-xs text-neutral-500">عدد الدفعات</p>
-                <p className="text-xl font-bold numeric">{formatNumber(data.totals.batchesCount)}</p>
-              </div>
-            </div>
+            <p className="text-xs text-neutral-500">عدد الدفعات</p>
+            <p className="text-xl font-bold numeric">{formatNumber(data.totals.batchesCount || 0)}</p>
           </Card>
         </div>
       )}
@@ -314,15 +287,14 @@ export default function ItemMovementReportPage() {
                     </td>
                   </tr>
                 )}
-                {data.movements.map((m, idx) => (
+                {(data.movements || []).map((m, idx) => (
                   <tr key={idx} className="hover:bg-neutral-50">
                     <td className="px-3 py-2 text-center text-xs">{m.dateLabel}</td>
                     <td className="px-3 py-2 text-center">
-                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${
-                        m.type === 'in' ? 'bg-success-100 text-success-800' :
+                      <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${m.type === 'in' ? 'bg-success-100 text-success-800' :
                         m.type === 'out' ? 'bg-danger-100 text-danger-800' :
-                        'bg-info-100 text-info-800'
-                      }`}>
+                          'bg-info-100 text-info-800'
+                        }`}>
                         {m.typeLabel}
                       </span>
                     </td>
@@ -345,32 +317,108 @@ export default function ItemMovementReportPage() {
       )}
 
       {/* By Batch Summary */}
+      {/* By Batch Summary — ✅ v18.14: UI محسّن (بطاقات + جدول مرتب) */}
       {data?.byBatch?.length > 0 && (
-        <Card title="ملخص حسب الدفعة" icon={Package}>
-          <div className="overflow-x-auto">
+        <Card title="ملخص حسب الدفعة" icon={Package} subtitle={`${data.byBatch.length} دفعة`}>
+          {/* بطاقات سريعة */}
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-4">
+            <div className="bg-success-50 border border-success-200 rounded-lg p-3">
+              <p className="text-xs text-success-700 font-medium mb-1">إجمالي الدخول</p>
+              <p className="text-2xl font-bold numeric text-success-800">
+                {formatNumber(data.byBatch.reduce((s, b) => s + (b.totalIn || 0), 0))}
+              </p>
+            </div>
+            <div className="bg-danger-50 border border-danger-200 rounded-lg p-3">
+              <p className="text-xs text-danger-700 font-medium mb-1">إجمالي الخروج</p>
+              <p className="text-2xl font-bold numeric text-danger-800">
+                {formatNumber(data.byBatch.reduce((s, b) => s + (b.totalOut || 0), 0))}
+              </p>
+            </div>
+            <div className="bg-primary-50 border border-primary-200 rounded-lg p-3">
+              <p className="text-xs text-primary-700 font-medium mb-1">الصافي</p>
+              <p className="text-2xl font-bold numeric text-primary-800">
+                {formatNumber(data.byBatch.reduce((s, b) => s + (b.net || 0), 0))}
+              </p>
+            </div>
+          </div>
+
+          {/* جدول بتصميم محسّن */}
+          <div className="overflow-x-auto rounded-lg border border-neutral-200">
             <table className="w-full text-sm">
-              <thead className="bg-neutral-50 border-b border-neutral-200">
+              <thead className="bg-gradient-to-l from-neutral-100 to-neutral-50 border-b-2 border-neutral-300">
                 <tr>
-                  <th className="px-3 py-2 text-center text-xs font-bold">الدفعة</th>
-                  <th className="px-3 py-2 text-center text-xs font-bold">عدد الحركات</th>
-                  <th className="px-3 py-2 text-center text-xs font-bold">إجمالي الدخول</th>
-                  <th className="px-3 py-2 text-center text-xs font-bold">إجمالي الخروج</th>
-                  <th className="px-3 py-2 text-center text-xs font-bold">الصافي</th>
+                  <th className="px-4 py-3 text-right text-xs font-bold text-neutral-700">الدفعة</th>
+                  <th className="px-4 py-3 text-center text-xs font-bold text-neutral-700">عدد الحركات</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-success-700">إجمالي الدخول</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-danger-700">إجمالي الخروج</th>
+                  <th className="px-4 py-3 text-left text-xs font-bold text-primary-700">الصافي</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-neutral-100">
+              <tbody className="divide-y divide-neutral-100 bg-white">
                 {data.byBatch.map((b) => (
-                  <tr key={b.batch} className="hover:bg-neutral-50">
-                    <td className="px-3 py-2 text-center font-mono text-xs font-bold">{b.batch}</td>
-                    <td className="px-3 py-2 text-center numeric">{formatNumber(b.movementsCount)}</td>
-                    <td className="px-3 py-2 text-center numeric text-success-700">{formatNumber(b.totalIn)}</td>
-                    <td className="px-3 py-2 text-center numeric text-danger-700">{formatNumber(b.totalOut)}</td>
-                    <td className={`px-3 py-2 text-center numeric font-bold ${b.net >= 0 ? 'text-primary-800' : 'text-danger-700'}`}>
-                      {formatNumber(b.net)}
+                  <tr key={b.batch} className="hover:bg-primary-50/30 transition-colors">
+                    <td className="px-4 py-3">
+                      <span className="inline-block font-mono text-xs font-bold bg-neutral-100 text-neutral-800 px-2 py-1 rounded border border-neutral-200">
+                        {b.batch}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-center">
+                      <span className="inline-flex items-center justify-center min-w-[32px] h-7 rounded-full bg-info-100 text-info-800 font-bold text-xs">
+                        {formatNumber(b.movementsCount)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-left">
+                      <span className="numeric font-bold text-success-700">
+                        +{formatNumber(b.totalIn || 0)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-left">
+                      <span className="numeric font-bold text-danger-700">
+                        −{formatNumber(b.totalOut || 0)}
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 text-left">
+                      <span className={`inline-block px-3 py-1 rounded-md font-bold numeric text-sm ${b.net > 0
+                          ? 'bg-success-100 text-success-800'
+                          : b.net < 0
+                            ? 'bg-danger-100 text-danger-800'
+                            : 'bg-neutral-100 text-neutral-600'
+                        }`}>
+                        {b.net > 0 ? '+' : ''}{formatNumber(b.net || 0)}
+                      </span>
                     </td>
                   </tr>
                 ))}
               </tbody>
+              {/* Footer — إجمالي */}
+              <tfoot className="bg-neutral-50 border-t-2 border-neutral-300">
+                <tr>
+                  <td className="px-4 py-3 text-right font-bold text-neutral-800 text-xs">الإجمالي</td>
+                  <td className="px-4 py-3 text-center">
+                    <span className="font-bold numeric text-neutral-800">
+                      {formatNumber(data.byBatch.reduce((s, b) => s + (b.movementsCount || 0), 0))}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-left">
+                    <span className="font-bold numeric text-success-700">
+                      +{formatNumber(data.byBatch.reduce((s, b) => s + (b.totalIn || 0), 0))}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-left">
+                    <span className="font-bold numeric text-danger-700">
+                      −{formatNumber(data.byBatch.reduce((s, b) => s + (b.totalOut || 0), 0))}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-left">
+                    <span className={`font-bold numeric text-sm ${data.byBatch.reduce((s, b) => s + (b.net || 0), 0) >= 0
+                        ? 'text-success-700'
+                        : 'text-danger-700'
+                      }`}>
+                      {formatNumber(data.byBatch.reduce((s, b) => s + (b.net || 0), 0))}
+                    </span>
+                  </td>
+                </tr>
+              </tfoot>
             </table>
           </div>
         </Card>

@@ -53,6 +53,7 @@ const StockAdjustmentDetail = lazy(() => import('../pages/StockAdjustmentDetail.
 const Sales = lazy(() => import('../pages/Sales.jsx'));
 const Invoices = lazy(() => import('../pages/Invoices.jsx'));
 const InvoiceDetail = lazy(() => import('../pages/InvoiceDetail.jsx'));
+const InstallmentsDuePage = lazy(() => import('../pages/InstallmentsDuePage.jsx')); 
 const CustomerReturns = lazy(() => import('../pages/CustomerReturns.jsx'));
 const PurchaseReceipts = lazy(() => import('../pages/PurchaseReceipts.jsx'));
 const SupplierReturns = lazy(() => import('../pages/SupplierReturns.jsx'));
@@ -78,6 +79,7 @@ const InventoryReportsPage = lazy(() => import('../pages/InventoryReportsPage.js
 // ✅ #1 + #5: تقارير جديدة
 const PriceListReportPage = lazy(() => import('../pages/PriceListReportPage.jsx'));
 const ItemMovementReportPage = lazy(() => import('../pages/ItemMovementReportPage.jsx'));
+const ItemMovementIndexPage = lazy(() => import('../pages/ItemMovementIndexPage.jsx'));
 const SalesRepTransactionsPage = lazy(() => import('../pages/SalesRepTransactionsPage.jsx'));
 
 // ═══════════════════════════════════════════════════════════
@@ -175,6 +177,7 @@ function AppRoutes() {
           <Route path="sales" element={<Sales />} />
           <Route path="sales/invoices" element={<Invoices />} />
           <Route path="sales/invoices/:id" element={<InvoiceDetail />} />
+         <Route path="installments/due" element={<InstallmentsDuePage />} />
           <Route path="sales/customer-returns" element={<CustomerReturns />} />
           <Route path="sales/purchase-receipts" element={<PurchaseReceipts />} />
           <Route path="sales/supplier-returns" element={<SupplierReturns />} />
@@ -202,7 +205,10 @@ function AppRoutes() {
           <Route path="reports/price-list" element={<PriceListReportPage />} />
           {/* ✅ #5: حركة صنف */}
           <Route path="reports/item-movement/:itemId" element={<ItemMovementReportPage />} />
-
+          {/* ✅ #5: حركة صنف — صفحة اختيار صنف */}
+<Route path="reports/item-movement" element={<ItemMovementIndexPage />} />
+{/* ✅ #5: حركة صنف — صفحة التقرير */}
+<Route path="reports/item-movement/:itemId" element={<ItemMovementReportPage />} />
           {/* Phase 5 — Notifications + Backup */}
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="backup" element={<BackupPage />} />

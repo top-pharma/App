@@ -1,56 +1,42 @@
 /**
  * @file Layout.jsx
- * @description
- * الغلاف الرئيسي للتطبيق (Shell) — يربط Sidebar + Header + Outlet.
+ * @description الغلاف الرئيسي للتطبيق (Shell) — يربط Sidebar + Header + Outlet.
  *
- * ⚠️ B3 (Phase B): زر "حسابي" يفتح Modal ببيانات المستخدم
- *    بدلاً من الانتقال إلى /settings (غير موجود).
+ * ✅ v10.11 (2026-11-16):
+ * - إضافة useIdleTimeout() — تسجيل خروج تلقائي بعد فترة خمول.
  *
- * ✅ الخيار A (2026-11-09):
- * - إضافة اللوغو (/logo.png) في Header (بجانب "نظام Pharma")
- * - إضافة onError لإخفاء الصورة إن لم توجد
+ * ✅ v10.12 (2026-11-24):
+ * - الشعار أصبح رابطاً → `/` (لوحة التحكم) — باستخدام `Link`.
+ * - سهم الرجوع انتقل إلى **أقصى يسار** الهيدر (بعد البروفايل) — يعمل في جميع الصفحات.
+ * - إزالة سهم الرجوع من اليمين (لتفادي التكرار).
+ * - إضافة `title` + `aria-label` لسهم الرجوع (accessibility).
+ * - تحسين ترتيب العناصر: [Menu] [Logo/Link] [Welcome] ... [Bell] [Profile] [Back].
  */
 
 import { useEffect, useState } from 'react';
-import { Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import {
-  Menu,
-  LogOut,
-  User,
-  X,
-  Mail,
-  Phone,
-  Calendar,
-  Shield,
-  Copy,
-  Check,
+  Menu, LogOut, User, X, Mail, Phone, Calendar, Shield, Copy, Check, ArrowRight, ChevronLeft,
 } from 'lucide-react';
 import NotificationBell from './NotificationBell.jsx';
 
 import Sidebar from './Sidebar.jsx';
 import Button from '../UI/Button.jsx';
 import ToastContainer from '../UI/ToastContainer.jsx';
-import Loading from '../UI/Loading.jsx';
 import Modal from '../UI/Modal.jsx';
 
 import { useAuth } from '../../hooks/useAuth.js';
 import { useToast } from '../../hooks/useToast.js';
+import { useIdleTimeout } from '../../hooks/useIdleTimeout.js';
 
 // ═══════════════════════════════════════════════
-// 1. Header (الترويسة العلوية)
+// 1. Header (الترويسة العلوية) — v10.12
 // ═══════════════════════════════════════════════
 
-/**
- * ترويسة التطبيق العلوية.
- *
- * @param {Object} props
- * @param {Function} props.onMenuClick - يفتح Sidebar على mobile.
- * @returns {JSX.Element}
- */
 function Header({ onMenuClick }) {
   const { user, userName, userRoleAr, logout } = useAuth();
-  const { isAdmin, isAccountant } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const toast = useToast();
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
@@ -92,15 +78,10 @@ function Header({ onMenuClick }) {
 
   // الأحرف الأولى من الاسم (Avatar)
   const initials = userName
-    ? userName
-      .split(' ')
-      .map((w) => w.charAt(0))
-      .slice(0, 2)
-      .join('')
-      .toUpperCase()
+    ? userName.split(' ').map((w) => w.charAt(0)).slice(0, 2).join('').toUpperCase()
     : '؟';
 
-  // ⚠️ B3: بيانات الملف الشخصي (صفوف موحدة)
+  // ⚠️ B3: بيانات الملف الشخصي
   const profileRows = [
     { icon: Mail, label: 'البريد الإلكتروني', value: user?.email || '—' },
     { icon: Phone, label: 'الهاتف', value: user?.phone || '—' },
@@ -114,22 +95,34 @@ function Header({ onMenuClick }) {
     },
   ];
 
+  // ✅ v10.12: سهم الرجوع — أقصى يسار (بعد البروفايل) — يعمل في جميع الصفحات
+  const isDashboard = location.pathname === '/';
+  const canGoBack = !isDashboard && window.history.length > 1;
+
   return (
     <>
-      <header className="h-16 bg-white border-b border-neutral-200 flex items-center justify-between px-4 md:px-6 flex-shrink-0 sticky top-0 z-20">
-        {/* ─── اليسار: زر القائمة + الشعار ─── */}
-        <div className="flex items-center gap-3">
+      <header
+        className="h-16 bg-white border-b border-neutral-200 flex items-center justify-between px-4 md:px-6 flex-shrink-0 sticky top-0 z-20 shadow-sm"
+        role="banner"
+      >
+        {/* ─── اليمين: زر القائمة (mobile) + الشعار (رابط) + مرحباً ─── */}
+        <div className="flex items-center gap-2 md:gap-3 min-w-0">
           <button
             type="button"
             onClick={onMenuClick}
-            className="lg:hidden p-2 rounded-md text-neutral-600 hover:bg-neutral-100 transition-colors"
+            className="lg:hidden p-2 rounded-md text-neutral-600 hover:bg-neutral-100 transition-colors flex-shrink-0"
             aria-label="فتح القائمة"
           >
             <Menu size={20} />
           </button>
 
-          {/* ✅ الخيار A: اللوغو + النص */}
-          <div className="flex items-center gap-2 min-w-0">
+          {/* ✅ v10.12: الشعار رابط → لوحة التحكم */}
+          <Link
+            to="/"
+            className="flex items-center gap-2 min-w-0 rounded-md px-1 py-0.5 hover:bg-neutral-50 transition-colors"
+            title="العودة إلى لوحة التحكم"
+            aria-label="العودة إلى لوحة التحكم"
+          >
             <img
               src="/logo.png"
               alt="شعار TOP PHARMA"
@@ -142,16 +135,14 @@ function Header({ onMenuClick }) {
               <p className="text-xs text-neutral-500">مرحباً بك في</p>
               <p className="text-sm font-bold text-neutral-900">نظام Pharma</p>
             </div>
-          </div>
+          </Link>
         </div>
 
-        {/* ─── اليمين: الإجراءات ─── */}
-        <div className="flex items-center gap-2">
-
-          {/* الإشعارات — Phase 5 */}
+        {/* ─── اليسار: الإجراءات + سهم الرجوع (أقصى يسار) ─── */}
+        <div className="flex items-center gap-2 flex-shrink-0">
           <NotificationBell />
 
-          {/* قائمة المستخدم */}
+          {/* البروفايل */}
           <div className="relative">
             <button
               type="button"
@@ -165,7 +156,7 @@ function Header({ onMenuClick }) {
                 {initials}
               </div>
               <div className="hidden md:block text-right">
-                <p className="text-sm font-medium text-neutral-900 leading-tight">
+                <p className="text-sm font-medium text-neutral-900 leading-tight max-w-[120px] truncate">
                   {userName || user?.email || 'مستخدم'}
                 </p>
                 <p className="text-xs text-neutral-500 leading-tight">
@@ -189,7 +180,6 @@ function Header({ onMenuClick }) {
                   </p>
                 </div>
 
-                {/* ⚠️ B3: زر "الملف الشخصي" يفتح Modal بدل /settings */}
                 <button
                   type="button"
                   onClick={() => {
@@ -214,6 +204,19 @@ function Header({ onMenuClick }) {
               </div>
             )}
           </div>
+
+          {/* ✅ v10.12: سهم الرجوع — أقصى يسار (بعد البروفايل) */}
+          {canGoBack && (
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              className="p-2 rounded-md text-neutral-600 hover:bg-neutral-100 transition-colors flex-shrink-0"
+              title="العودة إلى الصفحة السابقة"
+              aria-label="العودة إلى الصفحة السابقة"
+            >
+              <ChevronLeft size={20} />
+            </button>
+          )}
         </div>
       </header>
 
@@ -230,7 +233,6 @@ function Header({ onMenuClick }) {
         }
       >
         <div className="space-y-4">
-          {/* Avatar + Role */}
           <div className="flex items-center gap-4 pb-4 border-b border-neutral-200">
             <div className="w-16 h-16 rounded-full bg-primary-800 text-white flex items-center justify-center text-2xl font-bold flex-shrink-0">
               {initials}
@@ -245,7 +247,6 @@ function Header({ onMenuClick }) {
             </div>
           </div>
 
-          {/* البيانات */}
           <div className="space-y-3">
             {profileRows.map(({ icon: Icon, label, value }) => (
               <div
@@ -289,16 +290,15 @@ function Header({ onMenuClick }) {
 }
 
 // ═══════════════════════════════════════════════
-// 2. Layout (الغلاف الرئيسي)
+// 2. Layout (الغلاف الرئيسي) — v10.12
 // ═══════════════════════════════════════════════
 
-/**
- * الغلاف الرئيسي.
- * @returns {JSX.Element}
- */
 function Layout() {
   const [isMobileOpen, setIsMobileOpen] = useState(false);
   const location = useLocation();
+
+  // ✅ v10.11 — تسجيل خروج تلقائي بعد فترة خمول
+  useIdleTimeout();
 
   // إغلاق drawer عند تغيير المسار
   useEffect(() => {
@@ -327,7 +327,7 @@ function Layout() {
         />
       )}
 
-      {/* ─── Sidebar (drawer على mobile، ثابت على desktop) ─── */}
+      {/* ─── Sidebar ─── */}
       <aside
         className={`
           fixed top-0 right-0 z-40 h-screen w-64
@@ -337,7 +337,6 @@ function Layout() {
         `}
         aria-label="القائمة الجانبية"
       >
-        {/* زر إغلاق (mobile فقط) */}
         <button
           type="button"
           onClick={() => setIsMobileOpen(false)}

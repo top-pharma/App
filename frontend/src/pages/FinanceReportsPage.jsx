@@ -56,9 +56,9 @@ const today = () => new Date().toISOString().slice(0, 10);
 const fmt = (n) =>
   typeof n === 'number'
     ? new Intl.NumberFormat('en-US', {
-        minimumFractionDigits: 2,
-        maximumFractionDigits: 2,
-      }).format(n)
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 2,
+    }).format(n)
     : n ?? '—';
 
 /**
@@ -109,7 +109,6 @@ export default function FinanceReportsPage() {
         case 'fund-balances':
           result = await api.getFundBalances();
           break;
-        // ✅ F4: حُذف case 'checks'
         case 'expenses':
           result = await api.getExpenses({ from, to });
           break;
@@ -119,7 +118,8 @@ export default function FinanceReportsPage() {
         default:
           result = null;
       }
-      setData(result);
+      // ✅ v10.25: استخراج result.data (لأن API يُرجع {success, data})
+      setData(result?.data || result);
     } catch (err) {
       setError(err?.error?.message || err?.message || 'فشل تحميل التقرير.');
     } finally {
@@ -178,6 +178,17 @@ export default function FinanceReportsPage() {
       );
     }
     if (!data) return null;
+
+    // ✅ v10.25: حماية — إذا data.totals مفقود
+    const safeData = data.data || data;
+    if (!safeData || (!safeData.totals && !safeData.lines)) {
+      return (
+        <div className="bg-warning-50 border border-warning-200 text-warning-800 p-4 rounded-xl text-sm flex items-start gap-2">
+          <AlertCircle size={18} className="flex-shrink-0 mt-0.5" />
+          <span>لا توجد بيانات لهذا التقرير. جرّب تغيير الفترة أو التبويب.</span>
+        </div>
+      );
+    }
 
     switch (activeTab) {
       /* ───── 1. ميزان المراجعة ───── */
@@ -463,11 +474,10 @@ export default function FinanceReportsPage() {
             align: 'center',
             render: (row) => (
               <span
-                className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium ${
-                  row.kind === 'إيراد'
+                className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-medium ${row.kind === 'إيراد'
                     ? 'bg-green-100 text-green-700'
                     : 'bg-red-100 text-red-700'
-                }`}
+                  }`}
               >
                 {row.kind}
               </span>
@@ -567,11 +577,10 @@ export default function FinanceReportsPage() {
               key={t.key}
               type="button"
               onClick={() => setTab(t.key)}
-              className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${
-                isActive
+              className={`flex items-center gap-1.5 px-3 py-1.5 text-sm font-medium rounded-md transition-colors ${isActive
                   ? 'bg-primary-800 text-white shadow-sm'
                   : 'text-neutral-700 hover:bg-white'
-              }`}
+                }`}
             >
               <Icon size={14} />
               {t.label}

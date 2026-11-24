@@ -3,6 +3,11 @@
  * @description
  * مجدول المهام الخلفية (Cron Jobs).
  *
+ * ✅ v10.22 (2026-11-24) — إصلاح `fn is not a function`:
+ * - `expiryAlert.js`, `reorderAlert.js`, `invoiceDueAlert.js` تُصدّر
+ *   `{ runX, startXJob }` (default object) — وليس `runX` مباشرة.
+ * - لذلك نستخدم `import { runExpiryAlert }` (named) بدل `import runExpiryAlert` (default).
+ *
  * ✅ v10.21 (2026-11-21):
  * - إضافة installmentDueAlert (09:00) — #3.
  * - توحيد نمط التسجيل (safeJob).
@@ -10,9 +15,11 @@
  */
 
 import cron from 'node-cron';
-import runExpiryAlert from './expiryAlert.js';
-import runReorderAlert from './reorderAlert.js';
-import runInvoiceDueAlert from './invoiceDueAlert.js';
+
+// ✅ v10.22: named imports (بدل default — لأن expiryAlert.js يُصدّر { runX, startXJob })
+import { runExpiryAlert } from './expiryAlert.js';
+import { runReorderAlert } from './reorderAlert.js';
+import { runInvoiceDueAlert } from './invoiceDueAlert.js';
 import { startInstallmentDueAlertJob, runInstallmentDueAlert } from './installmentDueAlert.js';
 import { startAutoBackupJob, runAutoBackup } from './autoBackup.js';
 import logger from '../utils/logger.js';
@@ -68,7 +75,7 @@ export const runAllJobsManually = async () => {
     expiryAlert: null,
     reorderAlert: null,
     invoiceDueAlert: null,
-    installmentDueAlert: null,   // ✅ #3
+    installmentDueAlert: null,
     autoBackup: null,
     errors: [],
   };
@@ -77,7 +84,7 @@ export const runAllJobsManually = async () => {
     { name: 'expiryAlert', fn: runExpiryAlert },
     { name: 'reorderAlert', fn: runReorderAlert },
     { name: 'invoiceDueAlert', fn: runInvoiceDueAlert },
-    { name: 'installmentDueAlert', fn: runInstallmentDueAlert },   // ✅ #3
+    { name: 'installmentDueAlert', fn: runInstallmentDueAlert },
     { name: 'autoBackup', fn: runAutoBackup },
   ];
 

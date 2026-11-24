@@ -523,6 +523,7 @@ function CustomerReturnsPage() {
               max={approveTarget.total}
               step="0.01"
               required
+              className="text-lg py-3 font-bold numeric"
             />
 
             {approveTarget.settlementType === 'cash_refund' && (

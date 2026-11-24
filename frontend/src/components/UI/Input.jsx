@@ -1,8 +1,12 @@
 /**
  * @file Input.jsx
- * @description حقل إدخال موحد يدعم: label, error, help, icon, className.
+ * @description حقل إدخال موحد يدعم: label, error, help, icon, className, containerClassName.
  *
  * ✅ v10.24: دعم className (لأحجام مخصصة مثل text-lg py-3).
+ * ✅ v10.25 (2026-11-24): دعم containerClassName (لتفادي تحذير React).
+ *   - يُطبَّق على `<div>` الجذر (وليس `<input>`).
+ *   - يحل: "React does not recognize the `containerClassName` prop on a DOM element"
+ *     في FinanceReportsPage (w-40) وغيرها.
  */
 
 import { forwardRef } from 'react';
@@ -17,6 +21,7 @@ const Input = forwardRef(function Input(
     help,
     icon: Icon,
     className = '',
+    containerClassName = '',
     disabled,
     required,
     placeholder,
@@ -26,7 +31,7 @@ const Input = forwardRef(function Input(
   ref
 ) {
   return (
-    <div>
+    <div className={containerClassName}>
       {label && (
         <label className="block mb-1.5 text-sm font-medium text-neutral-700">
           {label}

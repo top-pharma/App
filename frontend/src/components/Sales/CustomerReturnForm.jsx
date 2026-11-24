@@ -552,24 +552,24 @@ function CustomerReturnForm({ onSuccess, onCancel }) {
                           {it.remainingQuantity}
                         </td>
                         <td className="px-3 py-2">
-                          <input
-                            type="number"
-                            value={it.quantity || ''}
-                            onChange={(e) => handleQuantityChange(idx, e.target.value)}
-                            disabled={!it.selected || isFullyReturned}
-                            min="0"
-                            max={it.remainingQuantity}
-                            step="any"
-                            className="w-full px-2 py-1 text-center rounded border border-neutral-300 text-sm numeric focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:bg-neutral-100"
-                          />
-                        </td>
+  <input
+    type="number"
+    value={it.quantity || ''}
+    onChange={(e) => handleQuantityChange(idx, e.target.value)}
+    disabled={!it.selected || isFullyReturned}
+    min="0"
+    max={it.remainingQuantity}
+    step="any"
+    className="w-full min-w-[90px] px-3 py-2 text-center rounded-md border-2 border-neutral-300 text-base font-bold numeric bg-white focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-500 disabled:bg-neutral-100 disabled:cursor-not-allowed"
+  />
+</td>
                         <td className="px-3 py-2">
-                          <select
-                            value={it.reason}
-                            onChange={(e) => handleReasonChange(idx, e.target.value)}
-                            disabled={!it.selected || isFullyReturned}
-                            className="w-full px-1.5 py-1 rounded border border-neutral-300 text-xs focus:outline-none focus:ring-2 focus:ring-primary-200 disabled:bg-neutral-100"
-                          >
+  <select
+    value={it.reason}
+    onChange={(e) => handleReasonChange(idx, e.target.value)}
+    disabled={!it.selected || isFullyReturned}
+    className="w-full min-w-[120px] px-2 py-2 rounded-md border-2 border-neutral-300 text-sm font-medium bg-white focus:outline-none focus:ring-2 focus:ring-primary-300 focus:border-primary-500 disabled:bg-neutral-100 disabled:cursor-not-allowed"
+  >
                             {Object.entries(RETURN_REASON_LABELS_AR).map(([key, label]) => (
                               <option key={key} value={key}>
                                 {label}
@@ -577,9 +577,11 @@ function CustomerReturnForm({ onSuccess, onCancel }) {
                             ))}
                           </select>
                         </td>
-                        <td className="px-3 py-2 text-left numeric font-medium">
-                          {formatCurrency(it.total, false)}
-                        </td>
+                        <td className="px-3 py-2 text-left">
+  <span className="inline-block px-2 py-1 rounded-md bg-neutral-100 border border-neutral-200 numeric font-bold text-sm text-neutral-800">
+    {formatCurrency(it.total, false)}
+  </span>
+</td>
                       </tr>
                     );
                   })}

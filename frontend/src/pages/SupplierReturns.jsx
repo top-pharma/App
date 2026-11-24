@@ -590,13 +590,15 @@ function SupplierReturnsPage() {
                   المبلغ المُسوَّى *
                 </label>
                 <Input
+                  label="المبلغ المُسوَّى"
                   type="number"
                   value={settledAmount}
                   onChange={(e) => setSettledAmount(e.target.value)}
-                  min="0.01"
+                  min="0"
                   max={acceptTarget.total}
                   step="0.01"
                   required
+                  className="text-lg py-3 font-bold numeric"
                 />
                 <p className="text-xs text-neutral-500 mt-1">
                   {acceptTarget.settlementType === 'credit_note'

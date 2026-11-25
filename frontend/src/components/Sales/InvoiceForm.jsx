@@ -280,7 +280,7 @@ const InvoiceForm = ({
     setIsFefoOpen(true);
   };
 
-  const handleFefoSelect = (batchData) => {
+    const handleFefoSelect = (batchData) => {
     if (!batchData) return;
     const qty = parseFloat(batchData.quantity) || 1;
     const price = Number(batchData.unitPrice) || 0;
@@ -291,6 +291,7 @@ const InvoiceForm = ({
       itemId: batchData.itemId || selectedItemForFefo?.id || selectedItemForFefo?._id,
       itemName: batchData.itemName || selectedItemForFefo?.tradeName || selectedItemForFefo?.name,
       batch: batchData.batch || FEFO_AUTO_BATCH,
+      displayBatch: batchData.displayBatch || batchData.batch || FEFO_AUTO_BATCH, // إضافة اسم الدفعة
       expiry: batchData.expiry || null,
       quantity: qty,
       unit,
@@ -300,6 +301,7 @@ const InvoiceForm = ({
       total: computedTotal,
       isBelowRecommended: batchData.isBelowRecommended === true,
       overrideReason: batchData.overrideReason || null,
+      units: batchData.units || selectedItemForFefo?.units || {}, // إضافة الوحدات
     };
 
     setItems((prev) => [...prev, newItem]);

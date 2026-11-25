@@ -2,16 +2,11 @@
  * @file vite.config.js
  * @description إعدادات Vite + React + PWA + Proxy للـ Backend
  *
- * ✅ الخيار A (2026-11-09):
- * - تبسيط manifest.icons: استخدام /logo.png فقط (بدل 8 ملفات icons/*.png)
- * - تبسيط includeAssets: لا icons/*.png
- * - devOptions.enabled: false (مؤقتاً — لمسح Service Worker cache)
- *
- * لماذا هذا الملف:
- * - يحدد إعدادات التطوير والبناء.
- * - يفعّل PWA (Service Worker + Manifest).
- * - يوجّه طلبات /api إلى Backend في التطوير.
- * - يحسّن البناء (code splitting).
+ * ✅ الخيار B (2026-11-25): نسخة آمنة مع logo.png واحد
+ * - icons: sizes: 'any' فقط (لا ادعاء أبعاد غير حقيقية)
+ * - maskable: نسخة منفصلة (اختيارية) — مع fallback آمن
+ * - devOptions.enabled: false (مؤقتاً)
+ * - إزالة أيقونة 192 المزيفة (كانت تسبب رفض Chrome)
  */
 
 import { defineConfig } from 'vite';
@@ -19,8 +14,7 @@ import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 import path from 'path';
 
-// ⚠️ Vite يعمل في بيئة Node.js — لا يمكن استخدام import.meta.url مباشرة
-// لهذا نستخدم process.cwd() لحساب المسار الجذري.
+// ⚠️ Vite يعمل في بيئة Node.js — نستخدم process.cwd() لحساب المسار الجذري
 const rootDir = process.cwd();
 
 export default defineConfig({
@@ -36,13 +30,13 @@ export default defineConfig({
       // ✅ يُحدَّث تلقائياً عند توفر نسخة جديدة
       registerType: 'autoUpdate',
 
-      // ⚠️ مؤقتاً — لمسح Service Worker cache (مشكلة الأيقونات)
+      // ⚠️ مؤقتاً — لمسح Service Worker cache
       // بعد اختبار الأيقونات — أعدها إلى true (أو اتركها false — لن تؤثر على الإنتاج)
       devOptions: {
         enabled: false,
       },
 
-      // ✅ تبسيط: logo.png فقط (يُستخدم لكل الأحجام)
+      // ✅ ملفات ثابتة تُنسخ كما هي
       includeAssets: [
         'favicon.ico',
         'robots.txt',
@@ -63,20 +57,20 @@ export default defineConfig({
         background_color: '#ffffff',
         theme_color: '#1E40AF',
         categories: ['business', 'productivity'],
-        // ✅ تبسيط: logo.png فقط (بدل 8 ملفات icons/*.png)
+
+        // ✅ أيقونات آمنة: sizes: 'any' (لا ادعاء أبعاد غير حقيقية)
+        // ملاحظة: إذا كان logo.png هو فعلاً 512x512، يمكنك استبدال
+        // 'any' بـ '512x512' للأيقونة الأولى (أفضل توافقاً مع بعض المتاجر)
         icons: [
           {
             src: '/logo.png',
-            sizes: '192x192',
+            sizes: 'any',
             type: 'image/png',
             purpose: 'any',
           },
-          {
-            src: '/logo.png',
-            sizes: '512x512',
-            type: 'image/png',
-            purpose: 'any',
-          },
+          // ⚠️ maskable: استخدم نفس الملف فقط إذا كان الشعار في المنتصف
+          // مع هامش آمن (~10% حول الحواف). وإلا، احذف هذه الأيقونة
+          // أو استخدم ملفاً منفصلاً: /logo-maskable.png
           {
             src: '/logo.png',
             sizes: 'any',

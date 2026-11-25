@@ -24,6 +24,7 @@ import Customer from '../models/Customer.js';
 import Commission from '../models/Commission.js';
 import SalesRepTransaction from '../models/SalesRepTransaction.js';
 import Settings from '../models/Settings.js';
+import { Stock } from '../models/Stock.js';
 import cashService from './cashService.js';
 import accountingService from './accountingService.js';
 import priceValidationService from './priceValidationService.js';
@@ -327,12 +328,43 @@ const validatePricesOrThrow = async ({ items, warehouseId, overrideReason, req }
     throw new AppError('الفاتورة تحتاج بنداً واحداً على الأقل', 400, 'EMPTY_ITEMS');
   }
 
-  const lines = items.map((it) => ({
-    item: it.item,
-    batch: it.batch,
-    unitPrice: Number(it.unitPrice),
-    quantity: Number(it.quantity),
-  }));
+  // ✅ FEFO-AUTO ليس دفعة حقيقية — نجد أول دفعة صالحة (FEFO) قبل تمريره للـ validator
+  const lines = await Promise.all(
+    items.map(async (it) => {
+      const itemId = it.item || it.itemId;
+      let batchName = it.batch;
+
+      if (!batchName || batchName === 'FEFO-AUTO') {
+        const fefoBatch = await Stock.findOne({
+          item: itemId,
+          warehouse: warehouseId,
+          quantity: { $gt: 0 },
+          isQuarantined: false,
+          expiry: { $gt: new Date() },
+        })
+          .sort({ expiry: 1 })
+          .select('batch')
+          .lean();
+
+        batchName = fefoBatch?.batch || null;
+      }
+
+      if (!batchName) {
+        throw new AppError(
+          `لا توجد دفعات متاحة للصنف ${itemId} في المخزن المحدد.`,
+          400,
+          'NO_AVAILABLE_BATCH'
+        );
+      }
+
+      return {
+        item: itemId,
+        batch: batchName,   // ✅ دائماً اسم دفعة حقيقي (أو خطأ صريح)
+        unitPrice: Number(it.unitPrice),
+        quantity: Number(it.quantity),
+      };
+    })
+  );
 
   const result = await priceValidationService.validateInvoicePrices({
     items: lines,

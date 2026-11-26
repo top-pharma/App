@@ -1,22 +1,26 @@
 /**
  * @file SalesRepDetailPage.jsx
  * @description
- * صفحة مندوب واحد — v11.0 (2026-11-21).
+ * صفحة مندوب واحد — v11.1 (2026-11-26).
  *
  * 3 تبويبات بمحتوى فعلي:
- * 1. المبيعات    — فواتير المندوب (20 الأخيرة)
+ * 1. المبيعات    — فواتير المندوب + فلتر فترة/حالة
  * 2. الحركات     — سجل الحركات + إنشاء جديدة + approve/pay/cancel
  * 3. العمولة     — إعدادات العمولة (inline form)
  *
- * الهدف الشهري: بطاقة أعلى التبويبات (inline form).
+ * ✅ v11.1:
+ * - فلتر فترة (month/lastMonth/quarter/year) — يستخدم period المدعوم في API
+ * - فلتر حالة (الكل/مدفوعة/جزئية/معلقة/متأخرة/ملغية) — client-side + isOverdue ديناميكي
+ * - بطاقة "المتبقي غير المحصَّل" (من stats.remaining الجاهز)
+ * - إعادة تصميم KPIBox (بدون تداخل الأرقام)
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
   ArrowRight, Mail, Phone, Target, Wallet, TrendingUp, FileText,
   Plus, X, AlertCircle, RefreshCw, Printer, CheckCircle2, Send,
-  Ban, Save,
+  Ban, Save, Calendar,
 } from 'lucide-react';
 
 import { useAuth } from '../hooks/useAuth.js';
@@ -27,6 +31,10 @@ import Card from '../components/UI/Card.jsx';
 import Button from '../components/UI/Button.jsx';
 import Loading from '../components/UI/Loading.jsx';
 import { formatCurrency, formatNumber, formatDate } from '../utils/formatters.js';
+
+/* ═══════════════════════════════════════════════
+ * Constants
+ * ═══════════════════════════════════════════════ */
 
 const TABS = [
   { id: 'sales', label: 'المبيعات', icon: FileText },
@@ -59,30 +67,70 @@ const INVOICE_STATUSES = {
   cancelled: { label: 'ملغاة', cls: 'bg-neutral-200 text-neutral-700' },
 };
 
-/* ─── KPI Box ─── */
+// ✅ v11.1 — فلتر الفترة (مطابق لـ PERIOD_OPTIONS في SalesRepsPage للاتساق)
+const PERIOD_OPTIONS = [
+  { value: 'month', label: 'هذا الشهر' },
+  { value: 'lastMonth', label: 'الشهر الماضي' },
+  { value: 'quarter', label: 'هذا الربع' },
+  { value: 'year', label: 'هذه السنة' },
+  { value: 'custom', label: 'فترة مخصصة' },
+];
+
+const PAYMENT_TYPE_FILTERS = [
+  { value: 'all', label: 'كل الأنواع' },
+  { value: 'cash', label: 'نقدي' },
+  { value: 'credit', label: 'آجل' },
+  { value: 'installments', label: 'أقساط' },
+];
+
+// ✅ v11.1 — فلتر الحالة
+const STATUS_FILTERS = [
+  { value: 'all', label: 'الكل', color: 'neutral' },
+  { value: 'paid', label: 'مدفوعة', color: 'success' },
+  { value: 'partial', label: 'جزئية', color: 'info' },
+  { value: 'pending', label: 'معلقة', color: 'warning' },
+  { value: 'overdue', label: 'متأخرة', color: 'danger' },
+  { value: 'cancelled', label: 'ملغية', color: 'neutral' },
+];
+
+/**
+ * ✅ v11.1 — كشف المتأخرة ديناميكياً
+ * يعمل مع status='overdue' (إذا ضبطه job) أو بسبب dueDate < now
+ */
+function isOverdue(inv, now = new Date()) {
+  if (inv.status === 'overdue') return true;
+  if (!['pending', 'partial'].includes(inv.status)) return false;
+  if (!inv.dueDate) return false;
+  const d = new Date(inv.dueDate);
+  return !Number.isNaN(d.getTime()) && d < now;
+}
+
+/* ─── KPI Box (v11.1 — إصلاح التداخل) ─── */
 function KPIBox({ icon: Icon, label, value, subValue, color = 'primary' }) {
   const colorMap = {
-    primary: 'bg-primary-50 text-primary-700 border-primary-200',
-    success: 'bg-success-50 text-success-700 border-success-200',
-    warning: 'bg-warning-50 text-warning-700 border-warning-200',
-    danger: 'bg-danger-50 text-danger-700 border-danger-200',
+    primary: { border: 'border-primary-200', bg: 'bg-primary-50', text: 'text-primary-700' },
+    success: { border: 'border-success-200', bg: 'bg-success-50', text: 'text-success-700' },
+    warning: { border: 'border-warning-200', bg: 'bg-warning-50', text: 'text-warning-700' },
+    danger: { border: 'border-danger-200', bg: 'bg-danger-50', text: 'text-danger-700' },
   };
+  const c = colorMap[color] || colorMap.primary;
+
   return (
-    <div className={`bg-white rounded-lg border-l-4 ${colorMap[color]} border-r border-t border-b border-neutral-200 p-3`}>
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-neutral-500 mb-1 truncate">{label}</p>
-          <p className="text-lg font-bold text-neutral-900 numeric truncate">{value}</p>
-          {subValue && (
-            <p className="text-[10px] text-neutral-500 mt-1.5 pt-1.5 border-t border-neutral-100 truncate numeric">
-              {subValue}
-            </p>
-          )}
-        </div>
-        <div className={`w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0 ${colorMap[color].split(' ').slice(0, 2).join(' ')}`}>
-          <Icon size={18} />
+    <div className={`bg-white rounded-xl border ${c.border} border-l-4 p-4 flex flex-col gap-2.5 min-h-[130px] shadow-sm`}>
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-xs font-medium text-neutral-600 leading-tight">{label}</p>
+        <div className={`w-8 h-8 rounded-lg flex items-center justify-center flex-shrink-0 ${c.bg} ${c.text}`}>
+          <Icon size={16} />
         </div>
       </div>
+      <p className="text-xl font-bold text-neutral-900 numeric leading-tight" dir="ltr" style={{ textAlign: 'right' }}>
+        {value}
+      </p>
+      {subValue && (
+        <p className="text-[11px] text-neutral-500 pt-2 border-t border-neutral-100 numeric leading-tight" dir="ltr" style={{ textAlign: 'right' }}>
+          {subValue}
+        </p>
+      )}
     </div>
   );
 }
@@ -102,13 +150,31 @@ export default function SalesRepDetailPage() {
   const [isEditingTarget, setIsEditingTarget] = useState(false);
   const [isAddingTransaction, setIsAddingTransaction] = useState(false);
 
+  // ✅ v11.1 — فلاتر
+  const [period, setPeriod] = useState('month');
+  const [customFrom, setCustomFrom] = useState('');   // ⭐ v11.2
+  const [customTo, setCustomTo] = useState('');       // ⭐ v11.2
+  const [statusFilter, setStatusFilter] = useState('all');
+  const [paymentTypeFilter, setPaymentTypeFilter] = useState('all');  // ⭐ v11.2
+
   const canEdit = isAdmin || isAccountant;
 
   const load = useCallback(async () => {
+    // ⭐ v11.2 — فترة مخصصة: ننتظر التاريخين
+    if (period === 'custom' && (!customFrom || !customTo)) {
+      setLoading(false);
+      return;
+    }
+
     setLoading(true);
     setError(null);
     try {
-      const result = await salesRepsAPI.getRepFull(id, { period: 'month' });
+      const params = { period };
+      if (period === 'custom') {
+        params.from = customFrom;
+        params.to = customTo;
+      }
+      const result = await salesRepsAPI.getRepFull(id, params);
       setData(result);
     } catch (err) {
       const msg = err?.error?.message || err?.message || 'فشل تحميل بيانات المندوب.';
@@ -117,7 +183,7 @@ export default function SalesRepDetailPage() {
     } finally {
       setLoading(false);
     }
-  }, [id, toast]);
+  }, [id, period, customFrom, customTo, toast]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -146,6 +212,12 @@ export default function SalesRepDetailPage() {
   const pendingCommissions = balance?.pendingCommissions?.total || 0;
   const netBalance = balance?.net || 0;
 
+  // ✅ v11.1 — المتبقي غير المحصَّل (stats.remaining جاهز من backend)
+  const outstanding = stats?.remaining || 0;
+  const outstandingPercent = stats?.totalSales > 0
+    ? Math.round((outstanding / stats.totalSales) * 100)
+    : 0;
+
   return (
     <div className="space-y-5">
       {/* Breadcrumb */}
@@ -172,17 +244,88 @@ export default function SalesRepDetailPage() {
             )}
           </div>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-2 flex-wrap">
+          <select
+            value={period}
+            onChange={(e) => setPeriod(e.target.value)}
+            className="px-3 py-2 rounded-md border border-neutral-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary-200"
+            aria-label="الفترة"
+          >
+            {PERIOD_OPTIONS.map((opt) => (
+              <option key={opt.value} value={opt.value}>{opt.label}</option>
+            ))}
+          </select>
+
+          {/* ⭐ v11.2 — فترات مخصصة */}
+          {period === 'custom' && (
+            <>
+              <input
+                type="date"
+                value={customFrom}
+                onChange={(e) => setCustomFrom(e.target.value)}
+                max={customTo || undefined}
+                className="px-2 py-2 rounded-md border border-neutral-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary-200"
+                aria-label="من تاريخ"
+                title="من تاريخ"
+              />
+              <span className="text-neutral-400 text-xs">→</span>
+              <input
+                type="date"
+                value={customTo}
+                onChange={(e) => setCustomTo(e.target.value)}
+                min={customFrom || undefined}
+                className="px-2 py-2 rounded-md border border-neutral-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-primary-200"
+                aria-label="إلى تاريخ"
+                title="إلى تاريخ"
+              />
+              {(!customFrom || !customTo) && (
+                <span className="text-xs text-warning-700 font-medium">← اختر التاريخين</span>
+              )}
+            </>
+          )}
+
           <Button variant="outline" icon={RefreshCw} onClick={load} loading={loading}>تحديث</Button>
         </div>
       </div>
 
-      {/* 4 KPIs */}
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-        <KPIBox icon={TrendingUp} label="مبيعات الشهر" value={formatCurrency(stats?.totalSales || 0, false)} subValue={`${formatNumber(stats?.invoicesCount || 0)} فاتورة`} color="primary" />
-        <KPIBox icon={CheckCircle2} label="المُحصَّل" value={formatCurrency(stats?.collected || 0, false)} subValue={`${collectPercent}% تحصيل`} color="success" />
-        <KPIBox icon={Wallet} label="عمولة معلقة" value={formatCurrency(pendingCommissions, false)} subValue={`إجمالي: ${formatCurrency(stats?.commissions || 0, false)}`} color="warning" />
-        <KPIBox icon={Target} label="صافي الرصيد" value={formatCurrency(netBalance, false)} subValue={netBalance >= 0 ? 'له' : 'عليه'} color={netBalance >= 0 ? 'primary' : 'danger'} />
+      {/* 5 KPIs */}
+      <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3">
+        <KPIBox
+          icon={TrendingUp}
+          label="مبيعات الشهر"
+          value={formatCurrency(stats?.totalSales || 0, false)}
+          subValue={`${formatNumber(stats?.invoicesCount || 0)} فاتورة`}
+          color="primary"
+        />
+        <KPIBox
+          icon={CheckCircle2}
+          label="المُحصَّل"
+          value={formatCurrency(stats?.collected || 0, false)}
+          subValue={`${collectPercent}% تحصيل`}
+          color="success"
+        />
+        {/* ✅ v11.1 — جديد */}
+        <KPIBox
+          icon={Wallet}
+          label="المتبقي غير المحصَّل"
+          value={formatCurrency(outstanding, false)}
+          subValue={`${outstandingPercent}% من المبيعات`}
+          color="danger"
+        />
+        <KPIBox
+          icon={Wallet}
+          label="عمولة معلقة"
+          value={formatCurrency(pendingCommissions, false)}
+          subValue={`إجمالي: ${formatCurrency(stats?.commissions || 0, false)}`}
+          color="warning"
+        />
+        <KPIBox
+          icon={Target}
+          label="صافي الرصيد"
+          value={formatCurrency(netBalance, false)}
+          subValue={netBalance >= 0 ? 'له' : 'عليه'}
+          color={netBalance >= 0 ? 'primary' : 'danger'}
+        />
       </div>
 
       {/* بطاقة الهدف */}
@@ -250,11 +393,10 @@ export default function SalesRepDetailPage() {
                 key={t.id}
                 type="button"
                 onClick={() => setTab(t.id)}
-                className={`flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${
-                  isActive
-                    ? 'text-primary-800 border-primary-800 bg-primary-50'
-                    : 'text-neutral-600 border-transparent hover:text-primary-700 hover:bg-neutral-50'
-                }`}
+                className={`flex items-center gap-2 px-4 py-3 text-sm font-medium whitespace-nowrap border-b-2 transition-colors ${isActive
+                  ? 'text-primary-800 border-primary-800 bg-primary-50'
+                  : 'text-neutral-600 border-transparent hover:text-primary-700 hover:bg-neutral-50'
+                  }`}
               >
                 <Icon size={16} />
                 {t.label}
@@ -270,53 +412,162 @@ export default function SalesRepDetailPage() {
       </div>
 
       {/* Tab: Sales */}
-      {tab === 'sales' && (
-        <Card noPadding>
-          {recentInvoices.length === 0 ? (
-            <p className="text-center py-10 text-neutral-500 text-sm">لا توجد فواتير في هذه الفترة</p>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-neutral-50 border-b border-neutral-200">
-                  <tr>
-                    <th className="px-3 py-2 text-right text-xs font-bold">الفاتورة</th>
-                    <th className="px-3 py-2 text-right text-xs font-bold">الصيدلية</th>
-                    <th className="px-3 py-2 text-center text-xs font-bold">التاريخ</th>
-                    <th className="px-3 py-2 text-left text-xs font-bold">الإجمالي</th>
-                    <th className="px-3 py-2 text-left text-xs font-bold">المتبقي</th>
-                    <th className="px-3 py-2 text-center text-xs font-bold">الحالة</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-neutral-100">
-                  {recentInvoices.map((inv) => {
-                    const st = INVOICE_STATUSES[inv.status] || INVOICE_STATUSES.pending;
-                    return (
-                      <tr key={inv._id} className="hover:bg-neutral-50">
-                        <td className="px-3 py-2">
-                          <Link to={`/sales/invoices/${inv._id}`} className="font-mono text-xs text-primary-800 font-bold hover:underline">
-                            {inv.invoiceNumber}
-                          </Link>
-                        </td>
-                        <td className="px-3 py-2 text-xs">{inv.pharmacyName}</td>
-                        <td className="px-3 py-2 text-center text-xs">{formatDate(inv.invoiceDate)}</td>
-                        <td className="px-3 py-2 text-left numeric text-xs font-bold">{formatCurrency(inv.total, false)}</td>
-                        <td className={`px-3 py-2 text-left numeric text-xs ${inv.remainingAmount > 0 ? 'text-danger-700 font-bold' : 'text-neutral-400'}`}>
-                          {formatCurrency(inv.remainingAmount, false)}
-                        </td>
-                        <td className="px-3 py-2 text-center">
-                          <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${st.cls}`}>{st.label}</span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </Card>
-      )}
+      {tab === 'sales' && (() => {
+        const now = new Date();
 
-      {/* Tab: Transactions */}
+        // ⭐ v11.2 — ننتظر اختيار التاريخين
+        if (period === 'custom' && (!customFrom || !customTo)) {
+          return (
+            <div className="bg-info-50 border border-info-200 rounded-lg p-8 text-center">
+              <Calendar size={36} className="text-info-600 mx-auto mb-2" />
+              <p className="text-sm text-info-800 font-medium">اختر تاريخ البداية والنهاية</p>
+              <p className="text-xs text-info-600 mt-1">ثم اضغط "تحديث" لعرض الفواتير</p>
+            </div>
+          );
+        }
+
+        // ⭐ v11.2 — فلترة مركبة (status + paymentType)
+        const filteredInvoices = recentInvoices
+          .filter((inv) => {
+            if (statusFilter === 'all') return true;
+            if (statusFilter === 'overdue') return isOverdue(inv, now);
+            return inv.status === statusFilter;
+          })
+          .filter((inv) => paymentTypeFilter === 'all' || inv.paymentType === paymentTypeFilter);
+
+        const statusCounts = {
+          all: recentInvoices.length,
+          paid: recentInvoices.filter((i) => i.status === 'paid').length,
+          partial: recentInvoices.filter((i) => i.status === 'partial').length,
+          pending: recentInvoices.filter((i) => i.status === 'pending').length,
+          cancelled: recentInvoices.filter((i) => i.status === 'cancelled').length,
+          overdue: recentInvoices.filter((i) => isOverdue(i, now)).length,
+        };
+
+        return (
+          <div className="space-y-3">
+            {/* Status Filter Chips */}
+            <div className="flex flex-wrap gap-2">
+              {STATUS_FILTERS.map((f) => {
+                const isActive = statusFilter === f.value;
+                const count = statusCounts[f.value] || 0;
+                const colorCls = {
+                  success: isActive ? 'bg-success-100 text-success-800 border-success-300' : 'bg-white text-neutral-600 border-neutral-200 hover:border-success-300',
+                  info: isActive ? 'bg-info-100 text-info-800 border-info-300' : 'bg-white text-neutral-600 border-neutral-200 hover:border-info-300',
+                  warning: isActive ? 'bg-warning-100 text-warning-800 border-warning-300' : 'bg-white text-neutral-600 border-neutral-200 hover:border-warning-300',
+                  danger: isActive ? 'bg-danger-100 text-danger-800 border-danger-300' : 'bg-white text-neutral-600 border-neutral-200 hover:border-danger-300',
+                  neutral: isActive ? 'bg-neutral-200 text-neutral-900 border-neutral-400' : 'bg-white text-neutral-600 border-neutral-200 hover:border-neutral-400',
+                }[f.color];
+                return (
+                  <button
+                    key={f.value}
+                    type="button"
+                    onClick={() => setStatusFilter(f.value)}
+                    className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-bold border transition-colors ${colorCls}`}
+                  >
+                    <span>{f.label}</span>
+                    <span className={`inline-block min-w-[18px] px-1.5 py-0.5 rounded-full text-[10px] text-center ${isActive ? 'bg-white/70' : 'bg-neutral-100'}`}>
+                      {count}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* ⭐ v11.2 — شريط paymentType + العدّاد */}
+            <div className="flex items-center justify-between gap-2 flex-wrap bg-white rounded-lg border border-neutral-200 px-3 py-2">
+              <p className="text-xs text-neutral-500">
+                <span className="font-bold text-neutral-800">{filteredInvoices.length}</span>
+                {' '}من{' '}
+                <span className="font-bold text-neutral-800">{recentInvoices.length}</span>
+                {' '}فاتورة
+              </p>
+              <div className="flex items-center gap-2">
+                <label htmlFor="paymentTypeFilter" className="text-xs text-neutral-600">نوع الدفع:</label>
+                <select
+                  id="paymentTypeFilter"
+                  value={paymentTypeFilter}
+                  onChange={(e) => setPaymentTypeFilter(e.target.value)}
+                  className="px-2 py-1 rounded-md border border-neutral-300 text-xs bg-white focus:outline-none focus:ring-2 focus:ring-primary-200"
+                >
+                  {PAYMENT_TYPE_FILTERS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>{opt.label}</option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <Card noPadding>
+              {filteredInvoices.length === 0 ? (
+                <p className="text-center py-10 text-neutral-500 text-sm">
+                  {recentInvoices.length === 0 ? 'لا توجد فواتير في هذه الفترة' : 'لا توجد فواتير مطابقة للفلاتر'}
+                </p>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[820px] text-sm table-fixed">
+                    <colgroup>
+                      <col className="w-[22%]" />
+                      <col className="w-[20%]" />
+                      <col className="w-[15%]" />
+                      <col className="w-[15%]" />
+                      <col className="w-[15%]" />
+                      <col className="w-[13%]" />
+                    </colgroup>
+                    <thead className="bg-neutral-50 border-b-2 border-neutral-200">
+                      <tr>
+                        <th className="px-4 py-3 text-right text-xs font-bold whitespace-nowrap border-l border-neutral-200">الفاتورة</th>
+                        <th className="px-4 py-3 text-right text-xs font-bold whitespace-nowrap border-l border-neutral-200">الصيدلية</th>
+                        <th className="px-4 py-3 text-center text-xs font-bold whitespace-nowrap border-l border-neutral-200">التاريخ</th>
+                        <th className="px-4 py-3 text-center text-xs font-bold whitespace-nowrap border-l border-neutral-200">الإجمالي</th>
+                        <th className="px-4 py-3 text-center text-xs font-bold whitespace-nowrap border-l border-neutral-200">المتبقي</th>
+                        <th className="px-4 py-3 text-center text-xs font-bold whitespace-nowrap">الحالة</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-neutral-100">
+                      {filteredInvoices.map((inv) => {
+                        const overdue = isOverdue(inv, now);
+                        const st = overdue
+                          ? INVOICE_STATUSES.overdue
+                          : (INVOICE_STATUSES[inv.status] || INVOICE_STATUSES.pending);
+                        return (
+                          <tr key={inv._id} className="hover:bg-primary-50 transition-colors">
+                            <td className="px-4 py-2.5 text-right whitespace-nowrap border-l border-neutral-100">
+                              <Link to={`/sales/invoices/${inv._id}`} className="font-mono text-xs text-primary-800 font-bold hover:underline">
+                                {inv.invoiceNumber}
+                              </Link>
+                            </td>
+                            <td className="px-4 py-2.5 text-right text-xs whitespace-nowrap border-l border-neutral-100" title={inv.pharmacyName}>
+                              {inv.pharmacyName}
+                            </td>
+                            <td className="px-4 py-2.5 text-center text-xs whitespace-nowrap border-l border-neutral-100" dir="ltr">
+                              {formatDate(inv.invoiceDate)}
+                            </td>
+                            <td className="px-4 py-2.5 text-center numeric text-xs font-bold whitespace-nowrap border-l border-neutral-100" dir="ltr">
+                              {formatCurrency(inv.total, false)}
+                            </td>
+                            <td
+                              className={`px-4 py-2.5 text-center numeric text-xs whitespace-nowrap border-l border-neutral-100 ${inv.remainingAmount > 0 ? 'text-danger-700 font-bold' : 'text-neutral-400'
+                                }`}
+                              dir="ltr"
+                            >
+                              {formatCurrency(inv.remainingAmount, false)}
+                            </td>
+                            <td className="px-4 py-2.5 text-center whitespace-nowrap">
+                              <span className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-bold ${st.cls}`}>{st.label}</span>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </Card>
+          </div>
+        );
+      })()}
+
+      {/* Tab: Transactions — بدون تغيير */}
       {tab === 'transactions' && (
         <div className="space-y-3">
           {canEdit && (
@@ -354,7 +605,7 @@ export default function SalesRepDetailPage() {
                       <th className="px-3 py-2 text-right text-xs font-bold">التاريخ</th>
                       <th className="px-3 py-2 text-right text-xs font-bold">النوع</th>
                       <th className="px-3 py-2 text-right text-xs font-bold">الوصف</th>
-                      <th className="px-3 py-2 text-left text-xs font-bold">المبلغ</th>
+                      <th className="px-3 py-2 text-center text-xs font-bold">المبلغ</th>
                       <th className="px-3 py-2 text-center text-xs font-bold">الحالة</th>
                       {canEdit && <th className="px-3 py-2 text-center text-xs font-bold">إجراءات</th>}
                     </tr>
@@ -370,7 +621,7 @@ export default function SalesRepDetailPage() {
                           <td className="px-3 py-2 text-xs">{formatDate(tx.transactionDate)}</td>
                           <td className="px-3 py-2 text-xs">{typeLabel}</td>
                           <td className="px-3 py-2 text-xs truncate max-w-[200px]" title={tx.description}>{tx.description}</td>
-                          <td className={`px-3 py-2 text-left numeric text-xs font-bold ${isCredit ? 'text-success-700' : 'text-danger-700'}`}>
+                          <td className={`px-3 py-2 text-center numeric text-xs font-bold ${isCredit ? 'text-success-700' : 'text-danger-700'}`} dir="ltr">
                             {isCredit ? '+' : '−'}{formatCurrency(tx.amount, false)}
                           </td>
                           <td className="px-3 py-2 text-center">
@@ -445,7 +696,7 @@ export default function SalesRepDetailPage() {
         </div>
       )}
 
-      {/* Tab: Commission */}
+      {/* Tab: Commission — بدون تغيير */}
       {tab === 'commission' && (
         <div className="space-y-3">
           {isEditingCommission ? (
@@ -472,8 +723,8 @@ export default function SalesRepDetailPage() {
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Field label="أساس الحساب" value={
                     commission.basedOn === 'subtotal' ? 'إجمالي الفاتورة' :
-                    commission.basedOn === 'margin' ? 'هامش الربح' :
-                    'المُحصَّل فعلياً'
+                      commission.basedOn === 'margin' ? 'هامش الربح' :
+                        'المُحصَّل فعلياً'
                   } />
                   <Field label="نوع العمولة" value={commission.baseCommission === 'percentage' ? 'نسبة مئوية' : 'مبلغ ثابت'} />
                   <Field label="القيمة" value={`${commission.baseRate}${commission.baseCommission === 'percentage' ? '%' : ' SDG'}`} />

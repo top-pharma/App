@@ -13,6 +13,12 @@
  * - حفظ التفضيلات في localStorage
  * - Tooltip على السعر (packaging + smallest)
  * - شارات: غير نشط / سعر صفر
+ *
+ * ✅ v22.0 (2026-11-26):
+ * - إضافة "تجميع حسب الشركة" (manufacturer) كبديل لـ "تجميع حسب التصنيف"
+ * - mutual exclusion: تفعيل أحدهما يُلغي الآخر
+ * - إخفاء عمود المحور النشط (لا داعي لتكراره داخل كل صف)
+ * - title ديناميكي (icon + label) لكل مجموعة
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -51,6 +57,7 @@ const DEFAULT_PREFS = {
   showPackaging: false,
   showSmallest: false,
   groupByCategory: true,     // ✅ افتراضي: تجميع حسب التصنيف
+  groupByManufacturer: false, // ✅ جديد: تجميع حسب الشركة (mutually exclusive مع groupByCategory)
   pageSize: 50,
 };
 
@@ -134,15 +141,15 @@ function PriceCell({ line, showPackaging, showSmallest }) {
 
   const tooltip = hasExtra
     ? [
-        showPackaging && line.packagingPrice != null
-          ? `العلبة: ${formatCurrency(line.packagingPrice, false)}`
-          : null,
-        showSmallest && line.smallestPrice != null
-          ? `أصغر وحدة: ${formatCurrency(line.smallestPrice, false)}`
-          : null,
-      ]
-        .filter(Boolean)
-        .join(' • ')
+      showPackaging && line.packagingPrice != null
+        ? `العلبة: ${formatCurrency(line.packagingPrice, false)}`
+        : null,
+      showSmallest && line.smallestPrice != null
+        ? `أصغر وحدة: ${formatCurrency(line.smallestPrice, false)}`
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' • ')
     : '';
 
   return (
@@ -291,8 +298,12 @@ function PriceListReportPage() {
   const handleExport = async (format) => {
     setExporting(true);
     try {
-      const params = buildParams({ format });
-      const blob = await reportsAPI.exportPriceListReport(format, params);
+      const params = buildParams({
+        format,
+        sortBy: prefs.groupByManufacturer ? 'manufacturer'
+          : prefs.groupByCategory ? 'category'
+            : 'tradeName',
+      }); const blob = await reportsAPI.exportPriceListReport(format, params);
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
@@ -328,15 +339,38 @@ function PriceListReportPage() {
     setPrefs((prev) => ({ ...prev, [key]: value }));
   };
 
+  /**
+   * ✅ v22.0: تفعيل "تجميع حسب الشركة" يُلغي "تجميع حسب التصنيف" والعكس
+   * (mutual exclusion — قرار معماري B)
+   */
+  const toggleGroupByCategory = (value) => {
+    setPrefs((prev) => ({
+      ...prev,
+      groupByCategory: value,
+      groupByManufacturer: value ? false : prev.groupByManufacturer,
+    }));
+    setPage(1);
+  };
+
+  const toggleGroupByManufacturer = (value) => {
+    setPrefs((prev) => ({
+      ...prev,
+      groupByManufacturer: value,
+      groupByCategory: value ? false : prev.groupByCategory,
+    }));
+    setPage(1);
+  };
+
   const hasActiveFilters = Boolean(
     search ||
-      categoryFilter ||
-      manufacturerFilter ||
-      isActiveFilter !== 'true' ||
-      prefs.hideTest ||
-      prefs.hideZeroPrice ||
-      prefs.hideUnsold ||
-      prefs.hideNoStock
+    categoryFilter ||
+    manufacturerFilter ||
+    isActiveFilter !== 'true' ||
+    prefs.hideTest ||
+    prefs.hideZeroPrice ||
+    prefs.hideUnsold ||
+    prefs.hideNoStock ||
+    prefs.groupByManufacturer // ✅ جديد: يعتبر تغييراً عن الافتراضي
   );
 
   // ── Pagination (client-side — لأن backend يُرجع كل النتائج) ──
@@ -348,22 +382,29 @@ function PriceListReportPage() {
     return lines.slice(start, start + prefs.pageSize);
   }, [lines, safePage, prefs.pageSize]);
 
-  // ── تجميع حسب التصنيف ──
+  // ── تجميع حسب التصنيف أو الشركة (mutually exclusive) ──
   const grouped = useMemo(() => {
-    if (!prefs.groupByCategory) return null;
+    if (!prefs.groupByCategory && !prefs.groupByManufacturer) return null;
+
     const map = new Map();
     for (const line of pageLines) {
-      const key = line.category || 'other';
+      const key = prefs.groupByManufacturer
+        ? (line.manufacturer || 'بدون شركة')
+        : (line.category || 'other');
       if (!map.has(key)) map.set(key, []);
       map.get(key).push(line);
     }
-    return Array.from(map.entries()).sort(([a], [b]) =>
-      String(ITEM_CATEGORY_LABELS_AR?.[a] || a).localeCompare(
-        String(ITEM_CATEGORY_LABELS_AR?.[b] || b),
-        'ar'
-      )
-    );
-  }, [pageLines, prefs.groupByCategory]);
+
+    return Array.from(map.entries()).sort(([a], [b]) => {
+      const labelA = prefs.groupByManufacturer
+        ? a
+        : (ITEM_CATEGORY_LABELS_AR?.[a] || a);
+      const labelB = prefs.groupByManufacturer
+        ? b
+        : (ITEM_CATEGORY_LABELS_AR?.[b] || b);
+      return String(labelA).localeCompare(String(labelB), 'ar');
+    });
+  }, [pageLines, prefs.groupByCategory, prefs.groupByManufacturer]);
 
   // ── الأعمدة الديناميكية ──
   const baseColumns = useMemo(() => {
@@ -394,6 +435,7 @@ function PriceListReportPage() {
       },
     ];
 
+    // عمود التصنيف: يظهر إلا عندما يكون التجميع حسب التصنيف (لأنه محور التجميع)
     if (!prefs.groupByCategory) {
       cols.push({
         key: 'categoryLabel',
@@ -404,14 +446,18 @@ function PriceListReportPage() {
       });
     }
 
-    cols.push(
-      {
+    // عمود الشركة: يظهر إلا عندما يكون التجميع حسب الشركة (لأنها محور التجميع)
+    if (!prefs.groupByManufacturer) {
+      cols.push({
         key: 'manufacturer',
         label: 'الشركة',
         render: (row) => (
           <span className="text-sm text-neutral-700">{row.manufacturer || '—'}</span>
         ),
-      },
+      });
+    }
+
+    cols.push(
       {
         key: 'strength',
         label: 'التركيز',
@@ -489,7 +535,13 @@ function PriceListReportPage() {
     }
 
     return cols;
-  }, [prefs.groupByCategory, prefs.showPackaging, prefs.showSmallest, prefs.hideCost]);
+  }, [
+    prefs.groupByCategory,
+    prefs.groupByManufacturer, // ✅ جديد
+    prefs.showPackaging,
+    prefs.showSmallest,
+    prefs.hideCost,
+  ]);
 
   // ═══════════════════════════════════════════════════════════
   // 3. Render
@@ -525,7 +577,7 @@ function PriceListReportPage() {
           >
             طباعة
           </Button>
-          <Button
+          {/* <Button
             variant="outline"
             icon={FileText}
             onClick={() => handleExport('pdf')}
@@ -542,7 +594,7 @@ function PriceListReportPage() {
             disabled={loading || lines.length === 0}
           >
             Excel
-          </Button>
+          </Button> */}
         </div>
       </div>
 
@@ -702,11 +754,21 @@ function PriceListReportPage() {
             onChange={(v) => updatePref('showSmallest', v)}
             icon={Gift}
           />
+
+          {/* ✅ v22.0: خيارا التجميع (mutually exclusive) */}
           <CheckboxField
             label="تجميع حسب التصنيف"
+            hint="عرض الأصناف مجمّعة حسب التصنيف"
             checked={prefs.groupByCategory}
-            onChange={(v) => updatePref('groupByCategory', v)}
+            onChange={toggleGroupByCategory}
             icon={Layers}
+          />
+          <CheckboxField
+            label="تجميع حسب الشركة"
+            hint="عرض الأصناف مجمّعة حسب الشركة المصنعة"
+            checked={prefs.groupByManufacturer}
+            onChange={toggleGroupByManufacturer}
+            icon={Building2}
           />
         </div>
       </div>
@@ -756,25 +818,28 @@ function PriceListReportPage() {
         </Card>
       )}
 
-      {/* Grouped by category */}
-      {!loading && lines.length > 0 && prefs.groupByCategory && grouped && (
+      {/* Grouped (by category OR manufacturer) */}
+      {!loading && lines.length > 0 && grouped && (
         <div className="space-y-6">
-          {grouped.map(([catKey, catLines]) => {
-            const label = ITEM_CATEGORY_LABELS_AR?.[catKey] || catKey;
-            const subtotal = catLines.reduce(
+          {grouped.map(([groupKey, groupLines]) => {
+            const label = prefs.groupByManufacturer
+              ? groupKey
+              : (ITEM_CATEGORY_LABELS_AR?.[groupKey] || groupKey);
+            const GroupIcon = prefs.groupByManufacturer ? Building2 : Layers;
+            const subtotal = groupLines.reduce(
               (acc, l) => acc + (Number(l.basePrice) || 0),
               0
             );
-            const avg = catLines.length > 0 ? subtotal / catLines.length : 0;
+            const avg = groupLines.length > 0 ? subtotal / groupLines.length : 0;
 
             return (
-              <div key={catKey}>
+              <div key={groupKey}>
                 <div className="flex items-center justify-between mb-2 px-1">
                   <h3 className="text-lg font-bold text-neutral-900 flex items-center gap-2">
-                    <Layers size={18} className="text-primary-700" />
+                    <GroupIcon size={18} className="text-primary-700" />
                     {label}
                     <span className="text-sm font-medium text-neutral-500">
-                      ({formatNumber(catLines.length)})
+                      ({formatNumber(groupLines.length)})
                     </span>
                   </h3>
                   <span className="text-xs text-neutral-600">
@@ -783,7 +848,7 @@ function PriceListReportPage() {
                 </div>
                 <Table
                   columns={baseColumns}
-                  data={catLines}
+                  data={groupLines}
                   rowKey="id"
                   loading={false}
                   emptyMessage="لا توجد أصناف"
@@ -794,8 +859,8 @@ function PriceListReportPage() {
         </div>
       )}
 
-      {/* Flat table */}
-      {!loading && lines.length > 0 && !prefs.groupByCategory && (
+      {/* Flat table (no grouping) */}
+      {!loading && lines.length > 0 && !grouped && (
         <Table
           columns={baseColumns}
           data={pageLines}

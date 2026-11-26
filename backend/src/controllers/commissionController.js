@@ -193,10 +193,10 @@ export const getRepFull = asyncHandler(async (req, res) => {
       status: { $nin: ['draft', 'cancelled'] },
       invoiceDate: { $gte: range.from, $lte: range.to },
     })
-      .select('invoiceNumber invoiceDate total paidAmount remainingAmount status pharmacy')
+      .select('invoiceNumber invoiceDate dueDate paymentType total paidAmount remainingAmount status pharmacy')
       .populate('pharmacy', 'name')
       .sort({ invoiceDate: -1 })
-      .limit(20)
+      .limit(200)
       .lean(),
     SalesRepTransaction.find({ salesRep: id })
       .sort({ transactionDate: -1, createdAt: -1 })
@@ -226,6 +226,8 @@ export const getRepFull = asyncHandler(async (req, res) => {
         _id: inv._id,
         invoiceNumber: inv.invoiceNumber,
         invoiceDate: inv.invoiceDate,
+        dueDate: inv.dueDate,
+        paymentType: inv.paymentType,
         total: round2(inv.total),
         paidAmount: round2(inv.paidAmount),
         remainingAmount: round2(inv.remainingAmount),

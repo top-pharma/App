@@ -149,6 +149,7 @@ export async function getPriceListReport(req, res, next) {
       manufacturer,
       search,
       isActive,
+      sortBy,
     } = req.query;
 
     // ✅ خيارات الفلترة المتقدمة (كلها off by default)
@@ -231,8 +232,16 @@ export async function getPriceListReport(req, res, next) {
     }
 
     // ── جلب البيانات ──
-    const items = await Item.find(filter).sort({ category: 1, tradeName: 1 }).lean();
-    const lines = formatPriceListRows(items);
+// ✅ v22.1: احترام الترتيب المختار من الواجهة
+let sortOption = { category: 1, tradeName: 1 };
+if (sortBy === 'manufacturer') {
+  sortOption = { manufacturer: 1, tradeName: 1 };
+} else if (sortBy === 'category') {
+  sortOption = { category: 1, tradeName: 1 };
+} else if (sortBy === 'tradeName') {
+  sortOption = { tradeName: 1 };
+}
+const items = await Item.find(filter).sort(sortOption).lean();    const lines = formatPriceListRows(items);
 
     // ── إحصاءات محسّنة ──
     const totalPrice = lines.reduce((acc, l) => acc + (Number(l.basePrice) || 0), 0);

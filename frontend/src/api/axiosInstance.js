@@ -7,6 +7,11 @@
  * - إضافة Access Token تلقائياً.
  * - معالجة 401 (انتهاء الجلسة) → refresh تلقائي.
  * - معالجة الأخطاء بشكل موحد.
+ *
+ * ✅ v22.2 (2026-11-28) — LAN:
+ * - `BASE_URL` يُقرأ من `VITE_API_URL` (يُضبط في `.env`).
+ * - للشبكة المحلية: `http://192.168.0.100:5000/api`.
+ * - للاختبار المحلي: `http://localhost:5000/api`.
  */
 
 import axios from 'axios';
@@ -16,8 +21,11 @@ import { STORAGE_KEYS } from '../utils/constants.js';
 // ═══════════════════════════════════════════════
 // 1. الإعدادات الأساسية
 // ═══════════════════════════════════════════════
+// ✅ يُقرأ من .env (VITE_API_URL)
+// - للشبكة المحلية: http://192.168.0.100:5000/api
+// - للاختبار المحلي: http://localhost:5000/api
 const BASE_URL = import.meta.env.VITE_API_URL || '/api';
-const TIMEOUT = 15000; // 15 ثانية
+const TIMEOUT = 60000; // 15 ثانية
 
 // ═══════════════════════════════════════════════
 // 2. إنشاء Instance
@@ -99,7 +107,7 @@ axiosInstance.interceptors.response.use(
     if (!error.response) {
       return Promise.reject({
         code: 'NETWORK_ERROR',
-        message: 'تعذّر الاتصال بالخادم. تحقق من الإنترنت.',
+        message: 'تعذّر الاتصال بالخادم. تحقق من الإنترنت أو الشبكة المحلية.',
         originalError: error,
       });
     }

@@ -5,6 +5,10 @@
  *
  * ✅ 🅱 (2026-11-08):
  * - حذف `deliveryNoteRoutes` (import + mount).
+ *
+ * ✅ v22.2 (2026-11-28) — LAN:
+ * - `app.listen(PORT, '0.0.0.0')` — الاستماع على كل واجهات الشبكة
+ *   (ضروري للوصول من أجهزة الشبكة المحلية، لا يضر localhost).
  */
 
 import express from 'express';
@@ -180,8 +184,11 @@ const startServer = async () => {
     await connectDatabase();
     logger.info('✅ Database connected');
 
-    app.listen(PORT, () => {
+    // ✅ v22.2: '0.0.0.0' = الاستماع على كل واجهات الشبكة
+    // (localhost + 192.168.x.x) — ضروري للشبكة المحلية
+    app.listen(PORT, '0.0.0.0', () => {
       logger.info(`🚀 Server running on http://localhost:${PORT}`);
+      logger.info(`   Network: http://0.0.0.0:${PORT} (all interfaces)`);
       logger.info(`   Environment: ${env.NODE_ENV}`);
       logger.info(`   Frontend URL: ${env.FRONTEND_URL}`);
       logger.info(`   Phase: B — DeliveryNote removed`);
@@ -190,7 +197,7 @@ const startServer = async () => {
     if (env.NODE_ENV !== 'test') {
       startJobs();
       logger.info('⏰ Jobs started (expiry + reorder + invoiceDue + autoBackup)');
-    }
+    } 
   } catch (error) {
     logger.error(`❌ Failed to start server: ${error.message}`);
     logger.error(error.stack);

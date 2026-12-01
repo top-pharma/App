@@ -93,6 +93,7 @@ function InvoiceDetailPage() {
   const [error, setError] = useState(null);
 
   const [company, setCompany] = useState(DEFAULT_COMPANY);
+  const [printSettings, setPrintSettings] = useState({});
 
   const [payments, setPayments] = useState([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
@@ -136,6 +137,8 @@ function InvoiceDetailPage() {
           bankAccountName: settings?.company?.bankAccountName || '',
           terms: settings?.company?.terms || '',
         });
+        setPrintSettings(settings?.print || {});
+
       } catch {
         // keep DEFAULT_COMPANY
       }
@@ -608,6 +611,7 @@ function InvoiceDetailPage() {
         <InvoicePrint
           invoice={invoice}
           company={company}
+          print={printSettings}
           onClose={() => setIsPrintOpen(false)}
         />
       )}

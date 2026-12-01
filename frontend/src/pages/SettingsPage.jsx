@@ -416,14 +416,37 @@ export default function SettingsPage() {
         </div>
       </SectionCard>
 
-      {/* 6. الطباعة */}
-      <SectionCard id="print" title="إعدادات الطباعة" subtitle="الترويسة، التذييل، العلامة المائية" icon={Printer} isOpen={openSections.print} onToggle={toggleSection} isDirty={dirtySections.print} saving={saving.print} canEdit={canEdit} onSave={handleSave}>
+            {/* 6. الطباعة */}
+      <SectionCard id="print" title="إعدادات الطباعة" subtitle="الترويسة، التذييل، العلامة المائية، والأحجام" icon={Printer} isOpen={openSections.print} onToggle={toggleSection} isDirty={dirtySections.print} saving={saving.print} canEdit={canEdit} onSave={handleSave}>
         <div className="space-y-4">
-          <Input label="ترويسة الفاتورة" value={print.invoiceHeader || ''} onChange={(e) => setPrint({ ...print, invoiceHeader: e.target.value })} disabled={!canEdit} />
-          <Input label="تذييل الفاتورة" value={print.invoiceFooter || ''} onChange={(e) => setPrint({ ...print, invoiceFooter: e.target.value })} disabled={!canEdit} />
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4 items-center">
-            <Input label="شفافية العلامة المائية (0–0.5)" type="number" min="0" max="0.5" step="0.01" value={print.watermarkOpacity ?? 0.08} onChange={(e) => setPrint({ ...print, watermarkOpacity: Number(e.target.value) })} disabled={!canEdit} />
-            <Checkbox label="إظهار شعار الشركة كعلامة مائية" checked={print.showLogoWatermark} onChange={(v) => setPrint({ ...print, showLogoWatermark: v })} disabled={!canEdit} />
+          {/* الترويسة والتذييل */}
+          <div className="grid grid-cols-1 gap-4">
+            <Input label="ترويسة الفاتورة" value={print.invoiceHeader || ''} onChange={(e) => setPrint({ ...print, invoiceHeader: e.target.value })} disabled={!canEdit} />
+            <Input label="تذييل الفاتورة" value={print.invoiceFooter || ''} onChange={(e) => setPrint({ ...print, invoiceFooter: e.target.value })} disabled={!canEdit} />
+          </div>
+
+          {/* إعدادات العلامة المائية */}
+          <div className="pt-4 border-t border-neutral-200">
+            <h4 className="text-sm font-bold text-neutral-800 mb-3 flex items-center gap-2">
+              <FileText size={16} className="text-primary-700" /> العلامة المائية (Watermark)
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 items-center">
+              <Checkbox label="إظهار شعار الشركة كعلامة مائية" checked={print.showLogoWatermark !== false} onChange={(v) => setPrint({ ...print, showLogoWatermark: v })} disabled={!canEdit} />
+              <Input label="شفافية العلامة المائية (0–0.5)" type="number" min="0" max="0.5" step="0.01" value={print.watermarkOpacity ?? 0.08} onChange={(e) => setPrint({ ...print, watermarkOpacity: Number(e.target.value) })} disabled={!canEdit} help="0 = شفاف تماماً، 0.5 = واضح جداً" />
+              <Input label="حجم العلامة المائية (مم)" type="number" min="50" max="200" value={print.watermarkSize ?? 120} onChange={(e) => setPrint({ ...print, watermarkSize: Number(e.target.value) })} disabled={!canEdit} help="المقاس الافتراضي 120" />
+            </div>
+          </div>
+
+          {/* أحجام العناصر */}
+          <div className="pt-4 border-t border-neutral-200">
+            <h4 className="text-sm font-bold text-neutral-800 mb-3 flex items-center gap-2">
+              <Printer size={16} className="text-primary-700" /> أحجام العناصر في الطباعة
+            </h4>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <Input label="حجم الخط الأساسي (px)" type="number" min="8" max="16" value={print.fontSizeBase ?? 10} onChange={(e) => setPrint({ ...print, fontSizeBase: Number(e.target.value) })} disabled={!canEdit} help="المقاس الافتراضي 10" />
+              <Input label="عرض الشعار (px)" type="number" min="40" max="120" value={print.logoSize ?? 65} onChange={(e) => setPrint({ ...print, logoSize: Number(e.target.value) })} disabled={!canEdit} help="المقاس الافتراضي 65" />
+              <Input label="حجم رمز QR (px)" type="number" min="80" max="200" value={print.qrSize ?? 144} onChange={(e) => setPrint({ ...print, qrSize: Number(e.target.value) })} disabled={!canEdit} help="المقاس الافتراضي 144" />
+            </div>
           </div>
         </div>
       </SectionCard>

@@ -146,6 +146,11 @@ const printSchema = z
     watermarkOpacity: z.coerce.number().min(0).max(0.5),
     invoiceHeader: stringMax(500),
     invoiceFooter: stringMax(500),
+    // ✅ التحقق من الحقول الجديدة:
+    fontSizeBase: z.coerce.number().int().min(8).max(16).optional(),
+    logoSize: z.coerce.number().int().min(40).max(120).optional(),
+    qrSize: z.coerce.number().int().min(80).max(200).optional(),
+    watermarkSize: z.coerce.number().int().min(80).max(200).optional(),
   })
   .partial()
   .optional();

@@ -1,11 +1,11 @@
-/**
+﻿/**
  * @file Item.js
  * @description
- * نموذج الصنف الدوائي — Phase 2.5.
+ * Ù†Ù…ÙˆØ°Ø¬ Ø§Ù„ØµÙ†Ù Ø§Ù„Ø¯ÙˆØ§Ø¦ÙŠ â€” Phase 2.5.
  *
- * ⚠️ إضافة Phase 2.5:
- * - minMarginPercent: تجاوز خاص بالصنف (يُتجاوز Settings.sales.minMarginPercent).
- * - maxDiscountPercent: تجاوز خاص بالصنف (يُتجاوز Settings.sales.maxDiscountPercent).
+ * âš ï¸ Ø¥Ø¶Ø§ÙØ© Phase 2.5:
+ * - minMarginPercent: ØªØ¬Ø§ÙˆØ² Ø®Ø§Øµ Ø¨Ø§Ù„ØµÙ†Ù (ÙŠÙØªØ¬Ø§ÙˆØ² Settings.sales.minMarginPercent).
+ * - maxDiscountPercent: ØªØ¬Ø§ÙˆØ² Ø®Ø§Øµ Ø¨Ø§Ù„ØµÙ†Ù (ÙŠÙØªØ¬Ø§ÙˆØ² Settings.sales.maxDiscountPercent).
  */
 
 import mongoose from 'mongoose';
@@ -38,19 +38,19 @@ const unitSubSchema = new Schema(
 
 const itemSchema = new Schema(
   {
-    // ─── 1. الأسماء ───
+    // â”€â”€â”€ 1. Ø§Ù„Ø£Ø³Ù…Ø§Ø¡ â”€â”€â”€
     scientificName: {
       type: String,
-      required: [true, 'الاسم العلمي مطلوب.'],
+      required: [true, 'Ø§Ù„Ø§Ø³Ù… Ø§Ù„Ø¹Ù„Ù…ÙŠ Ù…Ø·Ù„ÙˆØ¨.'],
       trim: true,
-      maxlength: [200, 'الاسم العلمي طويل جداً.'],
+      maxlength: [200, 'Ø§Ù„Ø§Ø³Ù… Ø§Ù„Ø¹Ù„Ù…ÙŠ Ø·ÙˆÙŠÙ„ Ø¬Ø¯Ø§Ù‹.'],
       index: true,
     },
     tradeName: {
       type: String,
-      required: [true, 'الاسم التجاري مطلوب.'],
+      required: [true, 'Ø§Ù„Ø§Ø³Ù… Ø§Ù„ØªØ¬Ø§Ø±ÙŠ Ù…Ø·Ù„ÙˆØ¨.'],
       trim: true,
-      maxlength: [200, 'الاسم التجاري طويل جداً.'],
+      maxlength: [200, 'Ø§Ù„Ø§Ø³Ù… Ø§Ù„ØªØ¬Ø§Ø±ÙŠ Ø·ÙˆÙŠÙ„ Ø¬Ø¯Ø§Ù‹.'],
       index: true,
     },
     tradeNameEn: { type: String, trim: true, default: '' },
@@ -59,20 +59,20 @@ const itemSchema = new Schema(
 
     category: {
       type: String,
-      required: [true, 'التصنيف مطلوب.'],
+      required: [true, 'Ø§Ù„ØªØµÙ†ÙŠÙ Ù…Ø·Ù„ÙˆØ¨.'],
       trim: true,
       lowercase: true,
       default: ITEM_CATEGORIES.MEDICINE,
       index: true,
     },
 
-    // ─── 2. الباركود والتسجيل ───
+    // â”€â”€â”€ 2. Ø§Ù„Ø¨Ø§Ø±ÙƒÙˆØ¯ ÙˆØ§Ù„ØªØ³Ø¬ÙŠÙ„ â”€â”€â”€
     barcode: { type: String, unique: true, sparse: true, trim: true },
     registrationNumber: { type: String, trim: true, default: '', index: true },
     dosageForm: { type: String, trim: true, default: '' },
     strength: { type: String, trim: true, default: '' },
 
-    // ─── 3. الوحدات ───
+    // â”€â”€â”€ 3. Ø§Ù„ÙˆØ­Ø¯Ø§Øª â”€â”€â”€
     units: {
       base: { type: unitSubSchema, default: () => ({}) },
       packaging: { type: unitSubSchema, default: () => ({}) },
@@ -82,16 +82,16 @@ const itemSchema = new Schema(
     supportedUnits: { type: [String], default: [] },
     defaultSaleUnit: { type: String, trim: true, default: '' },
 
-    // ─── 4. المخزون ───
+    // â”€â”€â”€ 4. Ø§Ù„Ù…Ø®Ø²ÙˆÙ† â”€â”€â”€
     reorderLevel: { type: Number, default: 0, min: 0 },
     warehouse: { type: Schema.Types.ObjectId, ref: 'Warehouse', default: null },
     prescriptionRequired: { type: Boolean, default: false },
     storageConditions: { type: String, trim: true, default: '' },
 
-    // ─── 5. ✅ Phase 2.5: سياسات تسعير خاصة ───
+    // â”€â”€â”€ 5. âœ… Phase 2.5: Ø³ÙŠØ§Ø³Ø§Øª ØªØ³Ø¹ÙŠØ± Ø®Ø§ØµØ© â”€â”€â”€
     /**
-     * تجاوز هامش الربح الأدنى (Null = استخدم Settings.sales.minMarginPercent).
-     * مفيد للأدوية ذات السعر الحساس (الأنسولين مثلاً — هامش أقل).
+     * ØªØ¬Ø§ÙˆØ² Ù‡Ø§Ù…Ø´ Ø§Ù„Ø±Ø¨Ø­ Ø§Ù„Ø£Ø¯Ù†Ù‰ (Null = Ø§Ø³ØªØ®Ø¯Ù… Settings.sales.minMarginPercent).
+     * Ù…ÙÙŠØ¯ Ù„Ù„Ø£Ø¯ÙˆÙŠØ© Ø°Ø§Øª Ø§Ù„Ø³Ø¹Ø± Ø§Ù„Ø­Ø³Ø§Ø³ (Ø§Ù„Ø£Ù†Ø³ÙˆÙ„ÙŠÙ† Ù…Ø«Ù„Ø§Ù‹ â€” Ù‡Ø§Ù…Ø´ Ø£Ù‚Ù„).
      */
     minMarginPercent: {
       type: Number,
@@ -101,8 +101,8 @@ const itemSchema = new Schema(
     },
 
     /**
-     * تجاوز أقصى خصم مسموح (Null = استخدم Settings.sales.maxDiscountPercent).
-     * مفيد للأدوية ذات الهامش المنخفض.
+     * ØªØ¬Ø§ÙˆØ² Ø£Ù‚ØµÙ‰ Ø®ØµÙ… Ù…Ø³Ù…ÙˆØ­ (Null = Ø§Ø³ØªØ®Ø¯Ù… Settings.sales.maxDiscountPercent).
+     * Ù…ÙÙŠØ¯ Ù„Ù„Ø£Ø¯ÙˆÙŠØ© Ø°Ø§Øª Ø§Ù„Ù‡Ø§Ù…Ø´ Ø§Ù„Ù…Ù†Ø®ÙØ¶.
      */
     maxDiscountPercent: {
       type: Number,
@@ -111,9 +111,9 @@ const itemSchema = new Schema(
       max: 100,
     },
 
-    // ─── 6. الحالة ───
+    // â”€â”€â”€ 6. Ø§Ù„Ø­Ø§Ù„Ø© â”€â”€â”€
     isActive: { type: Boolean, default: true, index: true },
-    notes: { type: String, trim: true, default: '', maxlength: [1000, 'الملاحظات طويلة جداً.'] },
+    notes: { type: String, trim: true, default: '', maxlength: [1000, 'Ø§Ù„Ù…Ù„Ø§Ø­Ø¸Ø§Øª Ø·ÙˆÙŠÙ„Ø© Ø¬Ø¯Ø§Ù‹.'] },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
   },
   {
@@ -124,7 +124,6 @@ const itemSchema = new Schema(
 
 itemSchema.index({ isActive: 1, category: 1, tradeName: 1 });
 itemSchema.index({ scientificName: 'text', tradeName: 'text', tradeNameEn: 'text' });
-itemSchema.index({ barcode: 1 }, { sparse: true });
 
 itemSchema.methods.isBelowReorder = function isBelowReorder(currentQuantity) {
   if (!this.reorderLevel || this.reorderLevel <= 0) return false;

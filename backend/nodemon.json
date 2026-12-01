@@ -1,0 +1,8 @@
+﻿{
+  "watch": ["src"],
+  "ext": "js,mjs,cjs,json",
+  "ignore": ["node_modules", "dist", "backups", "logs", "*.test.js"],
+  "env": {
+    "NODE_ENV": "development"
+  }
+}

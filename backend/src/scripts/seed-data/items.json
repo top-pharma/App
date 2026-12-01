@@ -1,0 +1,2774 @@
+[
+    {
+        "supplier":  "AGEB Pharmaceutical",
+        "tradeName":  "Agestin 2mg Syrup",
+        "scientificName":  "Chlorpheneramine",
+        "unit":  "Bottle",
+        "price":  3360
+    },
+    {
+        "supplier":  "ASA Company",
+        "tradeName":  "Benzylpenicillin 1M I.U(50vial)",
+        "scientificName":  "-",
+        "unit":  "Box",
+        "price":  50000
+    },
+    {
+        "supplier":  "Aldoma Pharma",
+        "tradeName":  "Gabix 400mg(10 caps)",
+        "scientificName":  "Gabapentin",
+        "unit":  "Box",
+        "price":  20555.92
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amibutamol Syrup",
+        "scientificName":  "Salbutamol",
+        "unit":  "Bottle",
+        "price":  5500
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amiciprox 500mg (10strips)",
+        "scientificName":  "Ciprofloxacin",
+        "unit":  "Box",
+        "price":  46000
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amiclav 1g",
+        "scientificName":  "Amoxicillin/Clavulanate",
+        "unit":  "Box",
+        "price":  26500
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amiclav 228.5mg",
+        "scientificName":  "Amoxicillin/Clavulanate",
+        "unit":  "Bottle",
+        "price":  10980
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amiclav 457mg",
+        "scientificName":  "Amoxicillin/Clavulanate",
+        "unit":  "Bottle",
+        "price":  17340
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amiclav 625mg",
+        "scientificName":  "Amoxicillin/Clavulanate",
+        "unit":  "Box",
+        "price":  22000
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amicor 2.5mg",
+        "scientificName":  "Bisoprolol",
+        "unit":  "Box",
+        "price":  5500
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amicor 5mg",
+        "scientificName":  "Bisoprolol",
+        "unit":  "Box",
+        "price":  6520
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amidine 10mg",
+        "scientificName":  "Amlodipine",
+        "unit":  "Box",
+        "price":  6500
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amidine 5mg",
+        "scientificName":  "Amlodipine",
+        "unit":  "Box",
+        "price":  5400
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amifenac 25mg(50strips)",
+        "scientificName":  "Diclofenac Sodium",
+        "unit":  "Box",
+        "price":  39000
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amiformin 500mg",
+        "scientificName":  "Metformin",
+        "unit":  "Box",
+        "price":  6350
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amiformin 850mg",
+        "scientificName":  "Metformin",
+        "unit":  "Box",
+        "price":  10200
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amihistine 2mg Syrup",
+        "scientificName":  "Chlorpheniramine",
+        "unit":  "Bottle",
+        "price":  5950
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amilosan comp 50/12.5mg",
+        "scientificName":  "Losartan/Hydrochlorothiazid",
+        "unit":  "Box",
+        "price":  5950
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amilyn DM Syrup",
+        "scientificName":  "Cough Sedative",
+        "unit":  "Bottle",
+        "price":  6500
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amilyn Expectorant",
+        "scientificName":  "Diphenhydramine HCL",
+        "unit":  "Bottle",
+        "price":  6500
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amilyn pediatric",
+        "scientificName":  "Cough Syrup",
+        "unit":  "Bottle",
+        "price":  6800
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Aminidazole 200mg susp",
+        "scientificName":  "Metronidazole",
+        "unit":  "Bottle",
+        "price":  6950
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Aminidazole 250mg(30strips)",
+        "scientificName":  "Metronidazole",
+        "unit":  "Box",
+        "price":  38000
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Aminidazole 500mg(30strips)",
+        "scientificName":  "Metronidazole",
+        "unit":  "Box",
+        "price":  76000
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amiprazole 20mg caps",
+        "scientificName":  "Omeprazole",
+        "unit":  "Bottle",
+        "price":  4900
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amipride 2mg",
+        "scientificName":  "Glimepiride",
+        "unit":  "Box",
+        "price":  4550
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amipride 4mg",
+        "scientificName":  "Glimepiride",
+        "unit":  "Box",
+        "price":  5440
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amiprophen 100mg susp",
+        "scientificName":  "Ibuprofen",
+        "unit":  "Bottle",
+        "price":  5950
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amiron+F",
+        "scientificName":  "Iron+Folic Acid",
+        "unit":  "Box",
+        "price":  6900
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amiroxime 750mg inj",
+        "scientificName":  "Cefuroxime",
+        "unit":  "vial",
+        "price":  7500
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amisunate 120mg inj",
+        "scientificName":  "Artesunate",
+        "unit":  "vial",
+        "price":  11500
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amisunate 60mg inj",
+        "scientificName":  "Artesunate",
+        "unit":  "vial",
+        "price":  9250
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amither L 20/120mg",
+        "scientificName":  "Artemether/Lumefantrin",
+        "unit":  "Box",
+        "price":  8500
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amither LDS 80/480mg",
+        "scientificName":  "Artemether/Lumefantrin",
+        "unit":  "Box",
+        "price":  6995
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amixillin 125mg Susp",
+        "scientificName":  "Amoxicillin",
+        "unit":  "Bottle",
+        "price":  5600
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amixillin 250mg(20strips)",
+        "scientificName":  "Amoxicillin",
+        "unit":  "Box",
+        "price":  59000
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amixillin forte 500mg",
+        "scientificName":  "-",
+        "unit":  "Box",
+        "price":  88452
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amixime 200mg caps",
+        "scientificName":  "Cefixime",
+        "unit":  "Box",
+        "price":  7500
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Amixime 400mg caps",
+        "scientificName":  "Cefixime",
+        "unit":  "Box",
+        "price":  10910
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Azimax 200mg susp",
+        "scientificName":  "Azithromycin",
+        "unit":  "Bottle",
+        "price":  8950
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Azimax 500mg",
+        "scientificName":  "Azithromycin",
+        "unit":  "Box",
+        "price":  7800
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Candestan 8mg",
+        "scientificName":  "Candesartan",
+        "unit":  "Box",
+        "price":  8300
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Candestan plus",
+        "scientificName":  "Candesartan",
+        "unit":  "Box",
+        "price":  12500
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Doxime 200mg",
+        "scientificName":  "Cefpodoxime",
+        "unit":  "Box",
+        "price":  12000
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Folic acid 5mg(60strips)",
+        "scientificName":  "Folic acid",
+        "unit":  "Box",
+        "price":  77500
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Mefenamic Acid 50/5 susp",
+        "scientificName":  "Mefenamic Acid",
+        "unit":  "Bottle",
+        "price":  6800
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Pantam 40mg inj",
+        "scientificName":  "Pantoprazole",
+        "unit":  "vial",
+        "price":  7500
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Pantam 40mg tabs",
+        "scientificName":  "Pantoprazole",
+        "unit":  "Box",
+        "price":  8900
+    },
+    {
+        "supplier":  "Amipharma",
+        "tradeName":  "Water For Injection(50pcs)",
+        "scientificName":  "Sterilised Water",
+        "unit":  "Box",
+        "price":  23500
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Amloscot 10mg",
+        "scientificName":  "Amlodipine",
+        "unit":  "Box",
+        "price":  5500
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Ampilon-C 250mg(10strips)",
+        "scientificName":  "Ampicillin/Cloxacillin",
+        "unit":  "Box",
+        "price":  69000
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Aziscot 200mg susp",
+        "scientificName":  "Azithromycin",
+        "unit":  "Bottle",
+        "price":  7500
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "AZISCOT 500mg tabs",
+        "scientificName":  "Azithromycin",
+        "unit":  "Box",
+        "price":  5990
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Candizole cream 1%",
+        "scientificName":  "Clotrimazole",
+        "unit":  "Tube",
+        "price":  5850
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Cifratab 500mg",
+        "scientificName":  "Ciprofloxacin",
+        "unit":  "Box",
+        "price":  5000
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Conther 80/480mg",
+        "scientificName":  "Artemether/Lumefantrin",
+        "unit":  "Box",
+        "price":  6500
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Depox 200mg(30tabs)",
+        "scientificName":  "Sodium Valproate",
+        "unit":  "Box",
+        "price":  18049
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Dompy 10mg",
+        "scientificName":  "Domperidone",
+        "unit":  "Box",
+        "price":  19584
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Edisprin 75mg",
+        "scientificName":  "Aspirin",
+        "unit":  "Box",
+        "price":  3897
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Edizone 1g inj",
+        "scientificName":  "Ceftriaxone",
+        "unit":  "vial",
+        "price":  5500
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Fast flam 50mg",
+        "scientificName":  "Diclofenac potassium",
+        "unit":  "Box",
+        "price":  6600
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Ferpod 50mg susp",
+        "scientificName":  "Cefpodoxime",
+        "unit":  "Bottle",
+        "price":  9000
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Ferpod tabs 200mg",
+        "scientificName":  "Cefpodoxime",
+        "unit":  "Box",
+        "price":  13000
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Fevadol 500mg",
+        "scientificName":  "Paracetamol",
+        "unit":  "Box",
+        "price":  11500
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "FOTAZ 100mg/5ml",
+        "scientificName":  "Cefixime",
+        "unit":  "Bottle",
+        "price":  6990
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "FOTAZ 200mg caps",
+        "scientificName":  "Cefixime",
+        "unit":  "Box",
+        "price":  7500
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Fusiderm Cream (Spimaco)",
+        "scientificName":  "Fusidic Acid",
+        "unit":  "Tube",
+        "price":  13500
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Fusiderm-B Cream",
+        "scientificName":  "Fusidic/betamethasone",
+        "unit":  "Tube",
+        "price":  19500
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Fusiscot ointment 2%",
+        "scientificName":  "Sodium Fusidate",
+        "unit":  "Tube",
+        "price":  9944
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "FUTUM 750mg inj",
+        "scientificName":  "Cefuroxime",
+        "unit":  "vial",
+        "price":  6990
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Levoscot 500mg",
+        "scientificName":  "Levofloxacin",
+        "unit":  "Box",
+        "price":  8250
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Moxvid 125mg Susp",
+        "scientificName":  "Amoxicillin",
+        "unit":  "Bottle",
+        "price":  6500
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Moxvid 250mg Susp",
+        "scientificName":  "Amoxicillin",
+        "unit":  "Bottle",
+        "price":  10000
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Novamentin susp 457mg",
+        "scientificName":  "Amoxicillin/Clavulanic acid",
+        "unit":  "Bottle",
+        "price":  15993
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Olabenz 5mg",
+        "scientificName":  "Olanzapine",
+        "unit":  "Box",
+        "price":  12500
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Sapofen Cold \u0026 Flu",
+        "scientificName":  "Ibuprofen/Pseudoephedr",
+        "unit":  "Box",
+        "price":  21063
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Scolezin 500mg(10strips)",
+        "scientificName":  "Cephalexin",
+        "unit":  "Box",
+        "price":  89000
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Valpro 200mg/100ml syrup",
+        "scientificName":  "Sodium valproate",
+        "unit":  "Bottle",
+        "price":  11000
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Vancoscot 1g inj",
+        "scientificName":  "Vancomycin",
+        "unit":  "vial",
+        "price":  13000
+    },
+    {
+        "supplier":  "Atal",
+        "tradeName":  "Voligesic inj 75mg/3ml(5amp)",
+        "scientificName":  "Diclofenac Sodium",
+        "unit":  "Box",
+        "price":  5990
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Amlozal 10mg",
+        "scientificName":  "Amlodipine",
+        "unit":  "Box",
+        "price":  10483
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Amlozal 5mg",
+        "scientificName":  "Amlodipine",
+        "unit":  "Box",
+        "price":  8287
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Atorvazal 40mg",
+        "scientificName":  "Atorvastatin",
+        "unit":  "Box",
+        "price":  20504
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "azacton 50mg",
+        "scientificName":  "spironolactone usp 50m",
+        "unit":  "Box",
+        "price":  0
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Azadol Extra",
+        "scientificName":  "-",
+        "unit":  "Box",
+        "price":  9888
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Azafil 50mg",
+        "scientificName":  "Sildenafil",
+        "unit":  "Box",
+        "price":  9248
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Azaflam-k 50mg",
+        "scientificName":  "Diclofenac Potassium",
+        "unit":  "Box",
+        "price":  6800
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Azaformin 500mg (5strips)",
+        "scientificName":  "Metformin",
+        "unit":  "Box",
+        "price":  13728
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Azaformin 850mg (5strips)",
+        "scientificName":  "Metformin",
+        "unit":  "Box",
+        "price":  17184
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Azapril 2.5mg",
+        "scientificName":  "Lisinopril",
+        "unit":  "Box",
+        "price":  9248
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Azapril 5mg",
+        "scientificName":  "Lisinopril",
+        "unit":  "Box",
+        "price":  12005
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Azromin 250mg",
+        "scientificName":  "Azithromycin",
+        "unit":  "Box",
+        "price":  6784
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Bisol 5mg",
+        "scientificName":  "Bisoprolol",
+        "unit":  "Box",
+        "price":  10662
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Ciprozal 500mg",
+        "scientificName":  "Ciprofloxacin",
+        "unit":  "Box",
+        "price":  6605
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Esomezal 20mg",
+        "scientificName":  "Esomeprazole",
+        "unit":  "Box",
+        "price":  5500
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Esomezal 40mg",
+        "scientificName":  "Esomeprazole",
+        "unit":  "Box",
+        "price":  8000
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Gabazal 300mg",
+        "scientificName":  "Gabapentin",
+        "unit":  "Box",
+        "price":  13599
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Gabazal 400mg",
+        "scientificName":  "Gabapentin",
+        "unit":  "Box",
+        "price":  19761
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Glemizal 2mg",
+        "scientificName":  "Glimepiride",
+        "unit":  "Box",
+        "price":  15475
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Glemizal 4mg",
+        "scientificName":  "Glimepiride",
+        "unit":  "Box",
+        "price":  19269
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Golden-tab 20",
+        "scientificName":  "tadalafil 20mg",
+        "unit":  "Box",
+        "price":  10950
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Mobizal 15mg",
+        "scientificName":  "Meloxicam",
+        "unit":  "Box",
+        "price":  14661
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "Prostasafe 5mg",
+        "scientificName":  "Finasteride",
+        "unit":  "Box",
+        "price":  26029
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "rozal 10mg",
+        "scientificName":  "rosuvastatin",
+        "unit":  "Box",
+        "price":  38671
+    },
+    {
+        "supplier":  "Azal Pharma",
+        "tradeName":  "rozal 20mg",
+        "scientificName":  "rosuvastatin",
+        "unit":  "Box",
+        "price":  46406
+    },
+    {
+        "supplier":  "Baby Park",
+        "tradeName":  "SA010 Straw Cup",
+        "scientificName":  "كوب تعليمي بآنبوب ماص",
+        "unit":  "Pcs",
+        "price":  19350
+    },
+    {
+        "supplier":  "Baby Park",
+        "tradeName":  "SA033Wide Neck Bot. 240ml",
+        "scientificName":  "بزازة فايبر عريضة العنق",
+        "unit":  "Bottle",
+        "price":  19800
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD Amilo 10mg",
+        "scientificName":  "Amlodipine",
+        "unit":  "Box",
+        "price":  8500
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD Cloxacil 500mg",
+        "scientificName":  "Ampicillin/Cloxacillin",
+        "unit":  "Box",
+        "price":  9500
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD DUOCAIN 5% CREAM",
+        "scientificName":  "Lidocain cream",
+        "unit":  "Tube",
+        "price":  13900
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD Formin 1000mg",
+        "scientificName":  "Metformin",
+        "unit":  "Box",
+        "price":  9375
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD LEVOTRIZIN 5 MG",
+        "scientificName":  "Levocetirizine 5mg",
+        "unit":  "Box",
+        "price":  12900
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD Losart H 50/12.5mg",
+        "scientificName":  "Losartan/hydrochlorothia",
+        "unit":  "Box",
+        "price":  6500
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD Maryl 2mg",
+        "scientificName":  "Glimepiride",
+        "unit":  "Box",
+        "price":  14850
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD methasalic 0.05 oint",
+        "scientificName":  "-",
+        "unit":  "Bottle",
+        "price":  14350
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD Mol Flu",
+        "scientificName":  "Cold \u0026 Flu Treatment",
+        "unit":  "Box",
+        "price":  9900
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD Moxillin 125mg susp",
+        "scientificName":  "Amoxicillin",
+        "unit":  "Bottle",
+        "price":  9000
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD SEPIZOL syrup",
+        "scientificName":  "antibiotic",
+        "unit":  "Bottle",
+        "price":  7800
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD TABIFENAC 100",
+        "scientificName":  "Diclofenac sodium 100",
+        "unit":  "Box",
+        "price":  6800
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD TRICOMB CREAM",
+        "scientificName":  "LIKE PANDERM",
+        "unit":  "Tube",
+        "price":  0
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD Vomilex 10mg",
+        "scientificName":  "Domperidone",
+        "unit":  "Box",
+        "price":  8500
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CD ZITHRO 200 SUS",
+        "scientificName":  "Azithromycin 200 mg",
+        "unit":  "Bottle",
+        "price":  9999
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "CDOGRAL 75mg",
+        "scientificName":  "Clopidogrel",
+        "unit":  "Box",
+        "price":  11500
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "Nifelat 10mg(10strip)",
+        "scientificName":  "Nifedipine",
+        "unit":  "Box",
+        "price":  57000
+    },
+    {
+        "supplier":  "CD Company",
+        "tradeName":  "RIVAXIM 400MG",
+        "scientificName":  "Cefixim400mg",
+        "unit":  "Box",
+        "price":  13500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "250ml Club de nuit",
+        "scientificName":  "مزيل",
+        "unit":  "Bottle",
+        "price":  25000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Acnos Soap",
+        "scientificName":  "صابون اكنوس لعلاج الحبوب",
+        "unit":  "Pcs",
+        "price":  12500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "CANTU Hair Cream",
+        "scientificName":  "كريم شعر كانتو",
+        "unit":  "Pcs",
+        "price":  40500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "CeraVe Facial Cleanser 236ml",
+        "scientificName":  "غسول وجه سيرافي ٢٣٦ مل",
+        "unit":  "Pcs",
+        "price":  48000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Dabur Hair Oil (كبير)(اماراتي)",
+        "scientificName":  "زيت شعر دابر املا كبير",
+        "unit":  "Bottle",
+        "price":  18000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "DOVE Body Cream 300ml",
+        "scientificName":  "كريم دوف للجسم ٣٠٠ مل",
+        "unit":  "Pcs",
+        "price":  54000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "DOVE Body Spray 250ml",
+        "scientificName":  "بخاخ دوف مزيل للعرق ٢٥٠ مل",
+        "unit":  "Bottle",
+        "price":  54000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "DOVE Roll 50ml",
+        "scientificName":  "دوف رول مزيل للعرق ٥٠ مل",
+        "unit":  "Pcs",
+        "price":  19000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "DOVE Shower Gel",
+        "scientificName":  "شاور جل دوف",
+        "unit":  "Bottle",
+        "price":  27000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "DOVE Soap",
+        "scientificName":  "صابون دوف",
+        "unit":  "Pcs",
+        "price":  13500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Dr.Davey Vitamin C Cream",
+        "scientificName":  "كريم فيتامين C لانارة البشرة",
+        "unit":  "Pcs",
+        "price":  22500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Gluta-Hya Lotion 300ml",
+        "scientificName":  "لوشن جلوتا-هيا للبقع السوداء",
+        "unit":  "Bottle",
+        "price":  56000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Glysolid 125mg",
+        "scientificName":  "كريم جليسريد ١٢٥ مل",
+        "unit":  "Pcs",
+        "price":  35000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Head \u0026 Shoulders 400ml",
+        "scientificName":  "شامبو هيد اند شولدرز ٤٠٠ مل",
+        "unit":  "Bottle",
+        "price":  27000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "IDEAL Vaseline 120ml",
+        "scientificName":  "فازلين اطفال ١٢٠ مل",
+        "unit":  "Pcs",
+        "price":  20000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Imperial Leather Soap",
+        "scientificName":  "صابون امبريال ليثر",
+        "unit":  "Pcs",
+        "price":  13500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "JOHNSON\u0027s Baby Oil 75ml",
+        "scientificName":  "زيت اطفال جونسون ٧٥ مل",
+        "unit":  "Bottle",
+        "price":  9500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "JOHNSON\u0027s Baby Soap",
+        "scientificName":  "صابون اطفال جونسون",
+        "unit":  "Pcs",
+        "price":  14500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Johnson\u0027s Soft Cream 200ml",
+        "scientificName":  "كريم ناعم جونسون للجسم",
+        "unit":  "Pcs",
+        "price":  30000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "johnson\u0027s sBaby Powder 50ml",
+        "scientificName":  "بودرة اطفال جونسون ٥٠ مل",
+        "unit":  "Pcs",
+        "price":  25000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Koje-san Soap",
+        "scientificName":  "صابون كوجي سان لصافاة البشرة",
+        "unit":  "Pcs",
+        "price":  18000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "KUZA Cream",
+        "scientificName":  "كريم كوزا للشعر",
+        "unit":  "Pcs",
+        "price":  60000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Lanolin Cream(الاصلي)",
+        "scientificName":  "كريم لانولين الاصلي",
+        "unit":  "Pcs",
+        "price":  67500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Nivea Fresh Natural Spray",
+        "scientificName":  "مزيل نيفيا ١٠٠ مل",
+        "unit":  "Bottle",
+        "price":  35000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "NIVEA Soft Cream",
+        "scientificName":  "كريم سوفت نيفيا",
+        "unit":  "Pcs",
+        "price":  34000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "PALM OLIVE Soap",
+        "scientificName":  "صابون بالم اوليف",
+        "unit":  "Pcs",
+        "price":  12800
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "PANTINE Shampoo 400ml",
+        "scientificName":  "شامبو بانتين مضاد للقشرة ٤٠٠ مل",
+        "unit":  "Bottle",
+        "price":  30000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "PAPAYA Cream 300ml",
+        "scientificName":  "كريم بابايا للتفتيح ٣٠٠ مل",
+        "unit":  "Pcs",
+        "price":  22500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Papaya Herbal Soap(صغير)",
+        "scientificName":  "صابون بابايا لترطيب البشرة",
+        "unit":  "Pcs",
+        "price":  12800
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Papaya Lotion 300ml",
+        "scientificName":  "لوشن بابايا ٣٠٠ مل",
+        "unit":  "Bottle",
+        "price":  25000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "PAPAYA Lotion 600ml (اصلي)",
+        "scientificName":  "لوشن بابايا الاصلي ٦٠٠ مل",
+        "unit":  "Bottle",
+        "price":  49500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "REXONA Roller(Mix) 45ml",
+        "scientificName":  "ريكسونا رول مزيل للعرق ٤٥ مل",
+        "unit":  "Pcs",
+        "price":  16500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "REXONA بودرة شمعي",
+        "scientificName":  "بودرة ريكسونا شمعي",
+        "unit":  "Pcs",
+        "price":  19000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Space walk 200ml",
+        "scientificName":  "مزيل سبايس واك ٢٠٠ مل",
+        "unit":  "Bottle",
+        "price":  26000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Sure Roll 50ml",
+        "scientificName":  "شور رول ٥٠ مل",
+        "unit":  "Pcs",
+        "price":  15000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "VASELINE Even Tone Lotion",
+        "scientificName":  "لوشن فازلين موحد اللون ١٠٠ مل",
+        "unit":  "Bottle",
+        "price":  30000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Vaseline Lotion Skin Care",
+        "scientificName":  "لوشن فازلين عناية بالبشرة ٢٠٠ مل",
+        "unit":  "Bottle",
+        "price":  30000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "VATIKA Cream(صغير)",
+        "scientificName":  "فاتيكا كريم شمع (صغير)",
+        "unit":  "Pcs",
+        "price":  12500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "VIP واقي شمس",
+        "scientificName":  "VIP Sun Cream",
+        "unit":  "Pcs",
+        "price":  15750
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Vitamin E Oil 75ml",
+        "scientificName":  "زيت فيتامين E لتدليك البشرة",
+        "unit":  "Bottle",
+        "price":  34000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Vitamin-C Lotion 480ml",
+        "scientificName":  "لوشن فيتامين C للتفتيح + نضارة",
+        "unit":  "Bottle",
+        "price":  40500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "Vitamin-C Soap",
+        "scientificName":  "صابون فيتامين C",
+        "unit":  "Pcs",
+        "price":  20000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "كريم احتضان (١٢ حبة)",
+        "scientificName":  "-",
+        "unit":  "DOZ",
+        "price":  12500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "سيرم تسمينات ٣٠ مل",
+        "scientificName":  "Ordinary سريرم AHA/BHA/Retinol",
+        "unit":  "Bottle",
+        "price":  35000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "لوشن عرق السوس ١٠٠ مل",
+        "scientificName":  "-",
+        "unit":  "Bottle",
+        "price":  40500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "مزيل عرق ١٠٠ مل",
+        "scientificName":  "-",
+        "unit":  "Bottle",
+        "price":  12500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "مزيل عرق ٢٠٠ مل",
+        "scientificName":  "-",
+        "unit":  "Bottle",
+        "price":  15000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "مزيل وايت كوبيرا ٢٠٠ مل",
+        "scientificName":  "مجموعة BN",
+        "unit":  "Bottle",
+        "price":  18000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "مزيل ونشونة ٢٠٠ مل",
+        "scientificName":  "مجموعة لطافة",
+        "unit":  "Bottle",
+        "price":  29000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "مزيل البيجنت ٢٠٠ مل",
+        "scientificName":  "-",
+        "unit":  "Bottle",
+        "price":  15000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "مزيل امبرلاود ٢٠٠ مل",
+        "scientificName":  "مجموعة مناسك",
+        "unit":  "Bottle",
+        "price":  25000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "مزيل شانيل ١٧٥ مل",
+        "scientificName":  "Shails For Women",
+        "unit":  "Bottle",
+        "price":  35000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "زيت اللوز المر ١٢٥ مل",
+        "scientificName":  "زيت اللوز المر لتغذية الشعر",
+        "unit":  "Bottle",
+        "price":  25000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "زيت اللوز الحلو ١٢٥ مل",
+        "scientificName":  "زيت اللوز الحلو لتغذية الشعر",
+        "unit":  "Bottle",
+        "price":  25000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "زيت النعناع ٣٠ مل",
+        "scientificName":  "زيت الحواج",
+        "unit":  "Bottle",
+        "price":  5500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "شامبو اطفال لامور (كبير)",
+        "scientificName":  "علاج القمل والجرب",
+        "unit":  "Bottle",
+        "price":  11000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "صابون اللبان الذكر",
+        "scientificName":  "تبيض البشرة وعلاج للكلف",
+        "unit":  "Pcs",
+        "price":  20000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "صابون الدكتوره لمعالجة البشرة",
+        "scientificName":  "تبيض وازالة الرؤوس السوداء",
+        "unit":  "Pcs",
+        "price":  15000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "صابون الفحم الاسود والكولاجين",
+        "scientificName":  "تبيض وازالة الرؤوس السوداء",
+        "unit":  "Pcs",
+        "price":  15000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "صابون بياري بالكريم",
+        "scientificName":  "Turmeric soap",
+        "unit":  "Pcs",
+        "price":  15500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "صابون ديتول صغير",
+        "scientificName":  "ترطيب وازالة البقع السوداء",
+        "unit":  "Pcs",
+        "price":  8000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "صابون عرق السوس",
+        "scientificName":  "ترطيب وازالة البقع السوداء",
+        "unit":  "Pcs",
+        "price":  8500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "عطر PINKY 100ml",
+        "scientificName":  "عطر بينكي ١٠٠ مل",
+        "unit":  "Bottle",
+        "price":  38000
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "عطر يارا بخاخ (مجموعة لطافة) 200 مل",
+        "scientificName":  "-",
+        "unit":  "Bottle",
+        "price":  13500
+    },
+    {
+        "supplier":  "Cosmetics Section",
+        "tradeName":  "عطر شمس الفخر ١٠٠ مل",
+        "scientificName":  "-",
+        "unit":  "Bottle",
+        "price":  35000
+    },
+    {
+        "supplier":  "Dawani Company",
+        "tradeName":  "Beclolide 50mcg",
+        "scientificName":  "Beclometasone",
+        "unit":  "inhaler",
+        "price":  12600
+    },
+    {
+        "supplier":  "Derma Jordan",
+        "tradeName":  "Aquax Repellent",
+        "scientificName":  "كريم طارد الحشرات",
+        "unit":  "Tube",
+        "price":  40000
+    },
+    {
+        "supplier":  "Derma Jordan",
+        "tradeName":  "Aquax whitening",
+        "scientificName":  "-",
+        "unit":  "Tube",
+        "price":  80000
+    },
+    {
+        "supplier":  "Derma Jordan",
+        "tradeName":  "Mostal solution",
+        "scientificName":  "-",
+        "unit":  "Bottle",
+        "price":  55000
+    },
+    {
+        "supplier":  "Derma Jordan",
+        "tradeName":  "Photoblock plus",
+        "scientificName":  "-",
+        "unit":  "Tube",
+        "price":  60000
+    },
+    {
+        "supplier":  "Dr. Nabeel Company",
+        "tradeName":  "Bebelac 1",
+        "scientificName":  "Milk Formula",
+        "unit":  "Pcs",
+        "price":  87000
+    },
+    {
+        "supplier":  "Dr. Nabeel Company",
+        "tradeName":  "Bebelac 2",
+        "scientificName":  "Milk Formula",
+        "unit":  "Pcs",
+        "price":  87000
+    },
+    {
+        "supplier":  "El-Waleef International",
+        "tradeName":  "Prodital 100mg susp",
+        "scientificName":  "Cefpodoxime",
+        "unit":  "Bottle",
+        "price":  4950
+    },
+    {
+        "supplier":  "Eva Pharma",
+        "tradeName":  "Conventin 300mg",
+        "scientificName":  "Gabapentin",
+        "unit":  "Box",
+        "price":  34500
+    },
+    {
+        "supplier":  "Eva Pharma",
+        "tradeName":  "Curazole Cream",
+        "scientificName":  "Ketoconazole",
+        "unit":  "Tube",
+        "price":  7500
+    },
+    {
+        "supplier":  "Eva Pharma",
+        "tradeName":  "Stopadol Extra",
+        "scientificName":  "Paracetamol/Caffeine",
+        "unit":  "Box",
+        "price":  6500
+    },
+    {
+        "supplier":  "GMC",
+        "tradeName":  "Zirocin 500mg",
+        "scientificName":  "Azithromycin",
+        "unit":  "Box",
+        "price":  6500
+    },
+    {
+        "supplier":  "Garnet Company",
+        "tradeName":  "Erythromycin 250mg",
+        "scientificName":  "Erythromycin 250mg",
+        "unit":  "Box",
+        "price":  35000
+    },
+    {
+        "supplier":  "Green Nature",
+        "tradeName":  "Prosc of adult",
+        "scientificName":  "Herbal cough syrup",
+        "unit":  "Bottle",
+        "price":  7000
+    },
+    {
+        "supplier":  "Green Nature",
+        "tradeName":  "Prosc of drop",
+        "scientificName":  "Herbal cough syrup",
+        "unit":  "Bottle",
+        "price":  5500
+    },
+    {
+        "supplier":  "HIKMA Pharmaceuticals",
+        "tradeName":  "Amoclan Forte 625mg",
+        "scientificName":  "Amoxicillin/Clavulanate",
+        "unit":  "Box",
+        "price":  48000
+    },
+    {
+        "supplier":  "HIKMA Pharmaceuticals",
+        "tradeName":  "AMOCLAN susp 200mg",
+        "scientificName":  "Amoxicillin/Clavulanic acid",
+        "unit":  "Bottle",
+        "price":  27000
+    },
+    {
+        "supplier":  "HIKMA Pharmaceuticals",
+        "tradeName":  "Zithrokan 200mg susp",
+        "scientificName":  "Azithromycin",
+        "unit":  "Bottle",
+        "price":  19802
+    },
+    {
+        "supplier":  "Ibn Hayyan Pharmaceuticals",
+        "tradeName":  "Amara x 2mg",
+        "scientificName":  "Glimepiride",
+        "unit":  "Box",
+        "price":  4500
+    },
+    {
+        "supplier":  "Ibn Hayyan Pharmaceuticals",
+        "tradeName":  "Fucine Ointment",
+        "scientificName":  "Sodium Fusidate",
+        "unit":  "Tube",
+        "price":  5800
+    },
+    {
+        "supplier":  "Ibn Hayyan Pharmaceuticals",
+        "tradeName":  "Neostigmin 0.5mg (5amps)",
+        "scientificName":  "neostigmin methylsulfate",
+        "unit":  "Box",
+        "price":  9500
+    },
+    {
+        "supplier":  "Kada Company",
+        "tradeName":  "Multivita-sol syrup",
+        "scientificName":  "Iron syrup",
+        "unit":  "Bottle",
+        "price":  7500
+    },
+    {
+        "supplier":  "Kamal International",
+        "tradeName":  "Acretin Cream 0.05%",
+        "scientificName":  "Tretinoin",
+        "unit":  "Tube",
+        "price":  35000
+    },
+    {
+        "supplier":  "Kamal International",
+        "tradeName":  "Cetal Cold \u0026 Flu (20caps)",
+        "scientificName":  "fever/congestion relief",
+        "unit":  "Box",
+        "price":  9000
+    },
+    {
+        "supplier":  "Kamal International",
+        "tradeName":  "Cetal Extra",
+        "scientificName":  "Paracetamol",
+        "unit":  "Box",
+        "price":  7680
+    },
+    {
+        "supplier":  "Kamal International",
+        "tradeName":  "Elica Cream 0.1%",
+        "scientificName":  "Mometasone",
+        "unit":  "Tube",
+        "price":  41000
+    },
+    {
+        "supplier":  "Kamal International",
+        "tradeName":  "Elica Ointment 0.1%",
+        "scientificName":  "Mometasone Furoate",
+        "unit":  "Tube",
+        "price":  43500
+    },
+    {
+        "supplier":  "Kamal International",
+        "tradeName":  "Epifenac 100mg tabs",
+        "scientificName":  "Diclofenac Sodium",
+        "unit":  "Box",
+        "price":  9000
+    },
+    {
+        "supplier":  "Kamal International",
+        "tradeName":  "Hairgrow 2%",
+        "scientificName":  "Minoxidil",
+        "unit":  "Box",
+        "price":  48000
+    },
+    {
+        "supplier":  "Kamal International",
+        "tradeName":  "Mucogel Syrup",
+        "scientificName":  "Antacid/Anaesthetic",
+        "unit":  "Bottle",
+        "price":  14848
+    },
+    {
+        "supplier":  "Kamal International",
+        "tradeName":  "No-Spasm 20mg inj(5amps)",
+        "scientificName":  "Hyoscine",
+        "unit":  "Box",
+        "price":  11868
+    },
+    {
+        "supplier":  "Kamal International",
+        "tradeName":  "Optidex T E D",
+        "scientificName":  "Tobramycin/DM",
+        "unit":  "Drop",
+        "price":  38000
+    },
+    {
+        "supplier":  "Kamal International",
+        "tradeName":  "Regcor 5mg (10tabs)",
+        "scientificName":  "Amlodipine",
+        "unit":  "Box",
+        "price":  2200
+    },
+    {
+        "supplier":  "Kamal International",
+        "tradeName":  "Salibet Ointment 3%",
+        "scientificName":  "Betamethasone",
+        "unit":  "Tube",
+        "price":  35000
+    },
+    {
+        "supplier":  "Kamal International",
+        "tradeName":  "TERFLUCAN 150MG",
+        "scientificName":  "Fluconazole 150mg",
+        "unit":  "Pcs",
+        "price":  3300
+    },
+    {
+        "supplier":  "Kingstone Pharmaceuticals",
+        "tradeName":  "Flagone 200mg/5ml susp",
+        "scientificName":  "Metronidazole",
+        "unit":  "Bottle",
+        "price":  8500
+    },
+    {
+        "supplier":  "LABROX Pharmaceutical Lab",
+        "tradeName":  "Nasosal Hyper Nasal Spray",
+        "scientificName":  "Normal Saline",
+        "unit":  "Bottle",
+        "price":  11000
+    },
+    {
+        "supplier":  "LABROX Pharmaceutical Lab",
+        "tradeName":  "Nasosal Plus Nasal Spray",
+        "scientificName":  "Normal Saline/Menthol",
+        "unit":  "Bottle",
+        "price":  12000
+    },
+    {
+        "supplier":  "LABROX Pharmaceutical Lab",
+        "tradeName":  "Pividin Feminine vaginal wash",
+        "scientificName":  "Povidone Iodine 7%",
+        "unit":  "Bottle",
+        "price":  19600
+    },
+    {
+        "supplier":  "Leetalia Company",
+        "tradeName":  "رباط ضاغط مرن ٥ سم×٤ م",
+        "scientificName":  "قطن طبي ماص",
+        "unit":  "DOZ",
+        "price":  30000
+    },
+    {
+        "supplier":  "Leetalia Company",
+        "tradeName":  "Cotton 100g",
+        "scientificName":  "قطن طبي ماص",
+        "unit":  "Pcs",
+        "price":  3300
+    },
+    {
+        "supplier":  "Leetalia Company",
+        "tradeName":  "ICare Feeding Bottle 150ml",
+        "scientificName":  "بزازة فايبر ١٥٠ مل",
+        "unit":  "Bottle",
+        "price":  17800
+    },
+    {
+        "supplier":  "Leetalia Company",
+        "tradeName":  "ICare Feeding Bottle 250ml",
+        "scientificName":  "بزازة فايبر ٢٥٠ مل",
+        "unit":  "Bottle",
+        "price":  22000
+    },
+    {
+        "supplier":  "Leetalia Company",
+        "tradeName":  "ICare Feeding Bottle 80ml",
+        "scientificName":  "بزازة فايبر ٨٠ مل",
+        "unit":  "Bottle",
+        "price":  16000
+    },
+    {
+        "supplier":  "Leetalia Company",
+        "tradeName":  "Talcum Baby Powder",
+        "scientificName":  "بودرة اطفال غير معطرة",
+        "unit":  "Bottle",
+        "price":  12000
+    },
+    {
+        "supplier":  "Mathely Trading Company",
+        "tradeName":  "Mylobac 10mg",
+        "scientificName":  "Baclofen",
+        "unit":  "Box",
+        "price":  15000
+    },
+    {
+        "supplier":  "Med Pharma",
+        "tradeName":  "Castor Oil 100ml",
+        "scientificName":  "زيت الخروع",
+        "unit":  "Bottle",
+        "price":  15600
+    },
+    {
+        "supplier":  "Med Pharma",
+        "tradeName":  "Nosy Guard X Adult 0.01%",
+        "scientificName":  "Xylometazoline",
+        "unit":  "Drop",
+        "price":  8950
+    },
+    {
+        "supplier":  "Med Pharma",
+        "tradeName":  "Nosy Guard XP ped 0.05%",
+        "scientificName":  "Xylometazoline",
+        "unit":  "Drop",
+        "price":  8064
+    },
+    {
+        "supplier":  "Med Pharma",
+        "tradeName":  "TODA Gauze Swab (10pcs)",
+        "scientificName":  "Sterile Gauze",
+        "unit":  "Box",
+        "price":  16500
+    },
+    {
+        "supplier":  "Med Pharma",
+        "tradeName":  "TODA Ivyfast Drop",
+        "scientificName":  "Herbal Cough Relief",
+        "unit":  "Drop",
+        "price":  7000
+    },
+    {
+        "supplier":  "Med Pharma",
+        "tradeName":  "TODA Plaster",
+        "scientificName":  "Zinc Oxide plaster",
+        "unit":  "Pcs",
+        "price":  7800
+    },
+    {
+        "supplier":  "Noble Pharmaceuticals",
+        "tradeName":  "Fen-Q 100mg Syrup",
+        "scientificName":  "Ibuprofen",
+        "unit":  "Bottle",
+        "price":  9900
+    },
+    {
+        "supplier":  "Noble Pharmaceuticals",
+        "tradeName":  "Ruttlex Ointment",
+        "scientificName":  "Hemorrhoids Treatment",
+        "unit":  "Box",
+        "price":  23320
+    },
+    {
+        "supplier":  "Noble Pharmaceuticals",
+        "tradeName":  "Stevia Sweetener(50Sachets)",
+        "scientificName":  "-",
+        "unit":  "Box",
+        "price":  27000
+    },
+    {
+        "supplier":  "October Pharma",
+        "tradeName":  "Pronto Plus 400/50mg",
+        "scientificName":  "Paracetamol/Caffeine",
+        "unit":  "Box",
+        "price":  4560
+    },
+    {
+        "supplier":  "October Pharma",
+        "tradeName":  "Rhinotus Oral susp",
+        "scientificName":  "Pseudoephedrine HCL",
+        "unit":  "Bottle",
+        "price":  4800
+    },
+    {
+        "supplier":  "Omab",
+        "tradeName":  "Cefodox 50mg susp",
+        "scientificName":  "Cefpodoxime",
+        "unit":  "Bottle",
+        "price":  39510
+    },
+    {
+        "supplier":  "Omab",
+        "tradeName":  "Linopril 5mg(28tabs)",
+        "scientificName":  "Lisinopril",
+        "unit":  "Box",
+        "price":  27396
+    },
+    {
+        "supplier":  "Others",
+        "tradeName":  "100 مل عطر اميرة الشرق",
+        "scientificName":  "-",
+        "unit":  "Bottle",
+        "price":  35000
+    },
+    {
+        "supplier":  "Others",
+        "tradeName":  "Acti-fish Oil Advance Syrup",
+        "scientificName":  "Omega3/EPA/DHA",
+        "unit":  "Bottle",
+        "price":  21000
+    },
+    {
+        "supplier":  "Others",
+        "tradeName":  "Allergyl 40/120mg/ml Syrup",
+        "scientificName":  "Chlorpheniramine malate",
+        "unit":  "Bottle",
+        "price":  11500
+    },
+    {
+        "supplier":  "Others",
+        "tradeName":  "Antichol 20mg",
+        "scientificName":  "Atorvastatin",
+        "unit":  "Box",
+        "price":  3820
+    },
+    {
+        "supplier":  "Others",
+        "tradeName":  "Aspirin Domina 75mg",
+        "scientificName":  "Acetylsalicylic Acid",
+        "unit":  "Box",
+        "price":  5440
+    },
+    {
+        "supplier":  "Others",
+        "tradeName":  "Belloran glycerin 90 ml",
+        "scientificName":  "glycerin",
+        "unit":  "Bottle",
+        "price":  12500
+    },
+    {
+        "supplier":  "Others",
+        "tradeName":  "benmen sus",
+        "scientificName":  "mebendazole 100",
+        "unit":  "Bottle",
+        "price":  5208
+    },
+    {
+        "supplier":  "Others",
+        "tradeName":  "cametron 8mg",
+        "scientificName":  "ondansetron 8mg tab",
+        "unit":  "Box",
+        "price":  5600
+    },
+    {
+        "supplier":  "Pharma Trading Company",
+        "tradeName":  "Vitakt syrup",
+        "scientificName":  "Multivitamin/Mineral",
+        "unit":  "Bottle",
+        "price":  6000
+    },
+    {
+        "supplier":  "Pharma Trading Company",
+        "tradeName":  "Vitawell Caps",
+        "scientificName":  "Multivitamin/Mineral",
+        "unit":  "Box",
+        "price":  4713
+    },
+    {
+        "supplier":  "Pharma Trading Company",
+        "tradeName":  "Water for injection(Amanta)",
+        "scientificName":  "Sterilised Water(50pcs)",
+        "unit":  "Box",
+        "price":  24000
+    },
+    {
+        "supplier":  "Pharma Trading Company",
+        "tradeName":  "مناديل مبللة كفرة",
+        "scientificName":  "-",
+        "unit":  "Pcs",
+        "price":  9000
+    },
+    {
+        "supplier":  "Pharma Trading Company",
+        "tradeName":  "مزيل التبيل",
+        "scientificName":  "مزيل",
+        "unit":  "Bottle",
+        "price":  28000
+    },
+    {
+        "supplier":  "Pharma Trading Company",
+        "tradeName":  "مناع INHALAR",
+        "scientificName":  "-",
+        "unit":  "Tube",
+        "price":  19800
+    },
+    {
+        "supplier":  "Pharma Trading Company",
+        "tradeName":  "جل فازلين",
+        "scientificName":  "vaseline",
+        "unit":  "Bottle",
+        "price":  9500
+    },
+    {
+        "supplier":  "Pharma Trading Company",
+        "tradeName":  "جلسرين ريفال",
+        "scientificName":  "glycerin",
+        "unit":  "Bottle",
+        "price":  4500
+    },
+    {
+        "supplier":  "Pharma Trading Company",
+        "tradeName":  "Vitan caps",
+        "scientificName":  "Multivitamin",
+        "unit":  "Box",
+        "price":  9000
+    },
+    {
+        "supplier":  "Pharmacare Laboratories",
+        "tradeName":  "Carbine 200mg(5strips)",
+        "scientificName":  "Carbamazepine",
+        "unit":  "Box",
+        "price":  17999
+    },
+    {
+        "supplier":  "Pharmacare Laboratories",
+        "tradeName":  "Diclo-S 50mg",
+        "scientificName":  "Diclofenac Sodium",
+        "unit":  "Box",
+        "price":  10500
+    },
+    {
+        "supplier":  "Pharmacare Laboratories",
+        "tradeName":  "fantem 20/120",
+        "scientificName":  "artemether20/lumefantri",
+        "unit":  "Box",
+        "price":  7200
+    },
+    {
+        "supplier":  "Pharmacare Laboratories",
+        "tradeName":  "klofast 50mg tb",
+        "scientificName":  "diclofenac -k",
+        "unit":  "Box",
+        "price":  11500
+    },
+    {
+        "supplier":  "Pharmacare Laboratories",
+        "tradeName":  "Zimal 500mg",
+        "scientificName":  "Azithromycin",
+        "unit":  "Box",
+        "price":  6800
+    },
+    {
+        "supplier":  "Rafef Medical Co.",
+        "tradeName":  "Broncho syrup",
+        "scientificName":  "Herbal expect\u0026bronchdilator",
+        "unit":  "Bottle",
+        "price":  4620
+    },
+    {
+        "supplier":  "Remedia Company",
+        "tradeName":  "Bisadyl 5mg tabs",
+        "scientificName":  "Bisacodyl",
+        "unit":  "Box",
+        "price":  7800
+    },
+    {
+        "supplier":  "Remedia Company",
+        "tradeName":  "Bralix 5/2.5mg",
+        "scientificName":  "chlordiazepox/bromide",
+        "unit":  "Box",
+        "price":  23000
+    },
+    {
+        "supplier":  "Remedia Company",
+        "tradeName":  "Carbimazole 5mg(10strips)",
+        "scientificName":  "Antithyroid",
+        "unit":  "Box",
+        "price":  54000
+    },
+    {
+        "supplier":  "Royal Plus Company",
+        "tradeName":  "Calvitan-D3 (30tabs)",
+        "scientificName":  "Ca/Vitamin D3",
+        "unit":  "Box",
+        "price":  13000
+    },
+    {
+        "supplier":  "Royal Plus Company",
+        "tradeName":  "YSP Voren gel",
+        "scientificName":  "Diclofenac Sodium",
+        "unit":  "Tube",
+        "price":  9650
+    },
+    {
+        "supplier":  "SAMASU",
+        "tradeName":  "Effectin 1g inj",
+        "scientificName":  "Ceftazidime",
+        "unit":  "vial",
+        "price":  9300
+    },
+    {
+        "supplier":  "SAMASU",
+        "tradeName":  "Ronem 1g",
+        "scientificName":  "Meropenem",
+        "unit":  "vial",
+        "price":  18000
+    },
+    {
+        "supplier":  "Salmawit Pharmaceuticals",
+        "tradeName":  "Amlodac 10mg",
+        "scientificName":  "amlodipin 10mg",
+        "unit":  "Box",
+        "price":  22074
+    },
+    {
+        "supplier":  "Salmawit Pharmaceuticals",
+        "tradeName":  "Losacar 50mg",
+        "scientificName":  "Losartan 50mg",
+        "unit":  "Box",
+        "price":  26208
+    },
+    {
+        "supplier":  "Salmawit Pharmaceuticals",
+        "tradeName":  "Losacar-H",
+        "scientificName":  "losartan hydrochloride",
+        "unit":  "Box",
+        "price":  22982
+    },
+    {
+        "supplier":  "Salmawit Pharmaceuticals",
+        "tradeName":  "Noklot 75mg",
+        "scientificName":  "Clopidogrel",
+        "unit":  "Box",
+        "price":  38707
+    },
+    {
+        "supplier":  "Salmawit Pharmaceuticals",
+        "tradeName":  "Oxymet 0.025% Pediatric",
+        "scientificName":  "Oxymetazoline HCL",
+        "unit":  "Drop",
+        "price":  6500
+    },
+    {
+        "supplier":  "Salmawit Pharmaceuticals",
+        "tradeName":  "Oxymet 0.05% Adult",
+        "scientificName":  "Oxymetazoline HCL",
+        "unit":  "Drop",
+        "price":  6500
+    },
+    {
+        "supplier":  "Salmawit Pharmaceuticals",
+        "tradeName":  "pantodac 20mg",
+        "scientificName":  "pantoprazole 20mg",
+        "unit":  "Box",
+        "price":  22200
+    },
+    {
+        "supplier":  "Salmawit Pharmaceuticals",
+        "tradeName":  "Pantodac 40mg inj",
+        "scientificName":  "Pantoprazole",
+        "unit":  "vial",
+        "price":  24998
+    },
+    {
+        "supplier":  "Salmawit Pharmaceuticals",
+        "tradeName":  "Penegra 100mg",
+        "scientificName":  "Sildenafil",
+        "unit":  "Box",
+        "price":  7500
+    },
+    {
+        "supplier":  "Salmawit Pharmaceuticals",
+        "tradeName":  "Zycel 100mg (10strips)",
+        "scientificName":  "Celecoxib",
+        "unit":  "Box",
+        "price":  91814
+    },
+    {
+        "supplier":  "Salmawit Pharmaceuticals",
+        "tradeName":  "Zyforge 5/160mg",
+        "scientificName":  "Amlodipine/Valsartan",
+        "unit":  "Box",
+        "price":  38800
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Ace 125mg supp(30pcs)",
+        "scientificName":  "Paracetamol",
+        "unit":  "Box",
+        "price":  17000
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Ace 250mg supp(30pcs)",
+        "scientificName":  "Paracetamol",
+        "unit":  "Box",
+        "price":  26400
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Ambrox Pediatric 6mg Drop",
+        "scientificName":  "Ambroxol hydrochloride",
+        "unit":  "Drop",
+        "price":  4500
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Angilock 50mg",
+        "scientificName":  "Losartan potassium",
+        "unit":  "Box",
+        "price":  9775
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Antazol 0.05% nasal drop",
+        "scientificName":  "Xylometazoline",
+        "unit":  "Drop",
+        "price":  3160
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Biocizin syrup",
+        "scientificName":  "B-Complex/Zinc",
+        "unit":  "Bottle",
+        "price":  8950
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Bisocor 5mg tabs",
+        "scientificName":  "Bisoprolol",
+        "unit":  "Box",
+        "price":  8500
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Calbo 500mg (10strips)",
+        "scientificName":  "Calcium",
+        "unit":  "Box",
+        "price":  25980
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Cef-3 100mg susp",
+        "scientificName":  "Cefixime",
+        "unit":  "Bottle",
+        "price":  3850
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Comprid 80mg(6strips)",
+        "scientificName":  "Gliclazide",
+        "unit":  "Box",
+        "price":  8140
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "D-Balane 50000UI",
+        "scientificName":  "Cholecalciferol",
+        "unit":  "Box",
+        "price":  32000
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Deprex 5mg(10strips)",
+        "scientificName":  "Olanzapine",
+        "unit":  "Box",
+        "price":  27000
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Imotil 2mg(20strips)",
+        "scientificName":  "Loperamide",
+        "unit":  "Box",
+        "price":  28000
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Iventi D drop",
+        "scientificName":  "Moxifloxacin",
+        "unit":  "Drop",
+        "price":  8400
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Motigut 5mg susp",
+        "scientificName":  "Domperidone",
+        "unit":  "Bottle",
+        "price":  3700
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Nebanol Powder 10g",
+        "scientificName":  "Neomycin",
+        "unit":  "vial",
+        "price":  2420
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Ocof Syrup",
+        "scientificName":  "DM/Phenylephrine HCL",
+        "unit":  "Bottle",
+        "price":  7128
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Ofran inj 8mg(6amp)",
+        "scientificName":  "Ondansetron",
+        "unit":  "Box",
+        "price":  19000
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Prolert 20mg",
+        "scientificName":  "Fluoxetine",
+        "unit":  "Box",
+        "price":  11350
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Thyrin 50mg (90tabs)",
+        "scientificName":  "Levothyroxine",
+        "unit":  "Box",
+        "price":  15000
+    },
+    {
+        "supplier":  "Square",
+        "tradeName":  "Valoate 200CR(5strips)",
+        "scientificName":  "Sodium valproate",
+        "unit":  "Box",
+        "price":  19800
+    },
+    {
+        "supplier":  "Sudanese Medical Agencies Co.",
+        "tradeName":  "Domperom 10mg (10strips)",
+        "scientificName":  "Domperidone",
+        "unit":  "Box",
+        "price":  18000
+    },
+    {
+        "supplier":  "Sudanese Medical Agencies Co.",
+        "tradeName":  "Dplon 50mg",
+        "scientificName":  "Diclofenac Potassium",
+        "unit":  "Box",
+        "price":  9600
+    },
+    {
+        "supplier":  "Sudanese Medical Agencies Co.",
+        "tradeName":  "Loziron 25mg",
+        "scientificName":  "Losartan Potassium",
+        "unit":  "Box",
+        "price":  9600
+    },
+    {
+        "supplier":  "TAHA Group",
+        "tradeName":  "Bonvox 500mg",
+        "scientificName":  "Calcium Carbonate",
+        "unit":  "Box",
+        "price":  22400
+    },
+    {
+        "supplier":  "TAHA Group",
+        "tradeName":  "Fertilex Forte-Men",
+        "scientificName":  "Fertility Support",
+        "unit":  "Box",
+        "price":  50000
+    },
+    {
+        "supplier":  "TAHA Group",
+        "tradeName":  "Fertilex-Forte Women",
+        "scientificName":  "Fertility Support",
+        "unit":  "Box",
+        "price":  42860
+    },
+    {
+        "supplier":  "TAHA Group",
+        "tradeName":  "Joomega 1000mg caps",
+        "scientificName":  "Omega 3",
+        "unit":  "Box",
+        "price":  25000
+    },
+    {
+        "supplier":  "TAHA Group",
+        "tradeName":  "Mammy Care tabs",
+        "scientificName":  "Nutritional Care",
+        "unit":  "Box",
+        "price":  34800
+    },
+    {
+        "supplier":  "TAHA Group",
+        "tradeName":  "Neurovox tabs",
+        "scientificName":  "Mental Performance",
+        "unit":  "Box",
+        "price":  43000
+    },
+    {
+        "supplier":  "TAHA Group",
+        "tradeName":  "Omevox 3*6*9 tabs",
+        "scientificName":  "Omega 3/Vit.A/Vit.D3",
+        "unit":  "Box",
+        "price":  39000
+    },
+    {
+        "supplier":  "Tabuk Pharmaceuticals",
+        "tradeName":  "Cardex 10mg",
+        "scientificName":  "Bisoprolol",
+        "unit":  "Box",
+        "price":  20294
+    },
+    {
+        "supplier":  "Tabuk Pharmaceuticals",
+        "tradeName":  "Cardex 2.5mg",
+        "scientificName":  "Bisoprolol",
+        "unit":  "Box",
+        "price":  14980
+    },
+    {
+        "supplier":  "Tabuk Pharmaceuticals",
+        "tradeName":  "Cardex 5mg",
+        "scientificName":  "Bisoprolol",
+        "unit":  "Box",
+        "price":  16128
+    },
+    {
+        "supplier":  "Tabuk Pharmaceuticals",
+        "tradeName":  "Divido 75mg",
+        "scientificName":  "Diclofenac sodium",
+        "unit":  "Box",
+        "price":  35600
+    },
+    {
+        "supplier":  "Tabuk Pharmaceuticals",
+        "tradeName":  "Frostor 20mg",
+        "scientificName":  "Rosuvastatin",
+        "unit":  "Box",
+        "price":  16896
+    },
+    {
+        "supplier":  "Tabuk Pharmaceuticals",
+        "tradeName":  "HONEY CURE OINTMENT",
+        "scientificName":  "burn\u0026wound healing",
+        "unit":  "Tube",
+        "price":  53760
+    },
+    {
+        "supplier":  "Tabuk Pharmaceuticals",
+        "tradeName":  "Metfor 500mg(50tabs)",
+        "scientificName":  "Metformin",
+        "unit":  "Box",
+        "price":  26266
+    },
+    {
+        "supplier":  "Tabuk Pharmaceuticals",
+        "tradeName":  "Nervax 75mg",
+        "scientificName":  "Pregabalin",
+        "unit":  "Box",
+        "price":  53000
+    },
+    {
+        "supplier":  "Tabuk Pharmaceuticals",
+        "tradeName":  "Piramyl 2mg",
+        "scientificName":  "Glimepiride",
+        "unit":  "Box",
+        "price":  18960
+    },
+    {
+        "supplier":  "Tabuk Pharmaceuticals",
+        "tradeName":  "Piramyl 3mg",
+        "scientificName":  "Glimepiride",
+        "unit":  "Box",
+        "price":  21800
+    },
+    {
+        "supplier":  "Tabuk Pharmaceuticals",
+        "tradeName":  "Piramyl 4mg",
+        "scientificName":  "Glimepiride",
+        "unit":  "Box",
+        "price":  23880
+    },
+    {
+        "supplier":  "Tabuk Pharmaceuticals",
+        "tradeName":  "Rapidus 50mg",
+        "scientificName":  "Diclofenac Potassium",
+        "unit":  "Box",
+        "price":  21235
+    },
+    {
+        "supplier":  "Techno Pharma",
+        "tradeName":  "Salinex Nasal Drop",
+        "scientificName":  "Sodium Chloride",
+        "unit":  "Drop",
+        "price":  4500
+    },
+    {
+        "supplier":  "Techno Pharma",
+        "tradeName":  "Sulphargin 1% Cream",
+        "scientificName":  "Silver Sulphadiazine",
+        "unit":  "Tube",
+        "price":  9900
+    },
+    {
+        "supplier":  "Unimed Pharmaceuticals",
+        "tradeName":  "Omezol 20mg caps",
+        "scientificName":  "Omeprazole",
+        "unit":  "Bottle",
+        "price":  4500
+    },
+    {
+        "supplier":  "Unity Pharma",
+        "tradeName":  "Proqitara 75mg(5strips)",
+        "scientificName":  "Pregabalin",
+        "unit":  "Box",
+        "price":  38400
+    },
+    {
+        "supplier":  "Al-Nokhba",
+        "tradeName":  "1/2 Normal saline+5%Glucose",
+        "scientificName":  "-",
+        "unit":  "Drip",
+        "price":  6500
+    },
+    {
+        "supplier":  "Al-Nokhba",
+        "tradeName":  "Febramol infusion",
+        "scientificName":  "Paracetamol",
+        "unit":  "Drip",
+        "price":  5900
+    },
+    {
+        "supplier":  "Al-Nokhba",
+        "tradeName":  "Glucose 5% infusion",
+        "scientificName":  "-",
+        "unit":  "Drip",
+        "price":  6500
+    },
+    {
+        "supplier":  "Products",
+        "tradeName":  "Brimodin eye drop",
+        "scientificName":  "brimonidine 0.2%",
+        "unit":  "Bottle",
+        "price":  10960
+    },
+    {
+        "supplier":  "Products",
+        "tradeName":  "Fasting gel",
+        "scientificName":  "pain relief",
+        "unit":  "Tube",
+        "price":  6650
+    },
+    {
+        "supplier":  "Products",
+        "tradeName":  "I.V Cannula 26G(100pcs)",
+        "scientificName":  "-",
+        "unit":  "Box",
+        "price":  80000
+    },
+    {
+        "supplier":  "Products",
+        "tradeName":  "I.V Cannula G20(100pcs)",
+        "scientificName":  "-",
+        "unit":  "Box",
+        "price":  80000
+    },
+    {
+        "supplier":  "Products",
+        "tradeName":  "Kids-Pro 400g",
+        "scientificName":  "Milk Formula",
+        "unit":  "Pcs",
+        "price":  70000
+    },
+    {
+        "supplier":  "Omdurman",
+        "tradeName":  "Lokit 20mg caps",
+        "scientificName":  "Omeprazole",
+        "unit":  "Bottle",
+        "price":  6200
+    },
+    {
+        "supplier":  "Amal Pharma",
+        "tradeName":  "Apigen eye drop",
+        "scientificName":  "Gentamicin",
+        "unit":  "Drop",
+        "price":  8580
+    },
+    {
+        "supplier":  "Amal Pharma",
+        "tradeName":  "Apilerg eye drop",
+        "scientificName":  "antazoline/tetrahydrozoli",
+        "unit":  "Drop",
+        "price":  16462
+    },
+    {
+        "supplier":  "Amal Pharma",
+        "tradeName":  "Apimol eye drop",
+        "scientificName":  "Timolol",
+        "unit":  "Drop",
+        "price":  12000
+    },
+    {
+        "supplier":  "Amal Pharma",
+        "tradeName":  "Apisal eye/nose drop",
+        "scientificName":  "Sodium Chloride",
+        "unit":  "Drop",
+        "price":  12000
+    },
+    {
+        "supplier":  "Amal Pharma",
+        "tradeName":  "Didal susp 200mg",
+        "scientificName":  "Albendazole",
+        "unit":  "Bottle",
+        "price":  4200
+    },
+    {
+        "supplier":  "Amal Pharma",
+        "tradeName":  "fasigest 500mg",
+        "scientificName":  "tinidazole 500mg",
+        "unit":  "Box",
+        "price":  6276
+    },
+    {
+        "supplier":  "Amal Pharma",
+        "tradeName":  "KITIFI Syrup",
+        "scientificName":  "Ketotifen",
+        "unit":  "Bottle",
+        "price":  10968
+    },
+    {
+        "supplier":  "Amal Pharma",
+        "tradeName":  "Monkast 4mg",
+        "scientificName":  "Montelukast Sodium",
+        "unit":  "Box",
+        "price":  12072
+    },
+    {
+        "supplier":  "Amal Pharma",
+        "tradeName":  "Teeline 1.5mg Syrup",
+        "scientificName":  "Terbutaline Sulphate",
+        "unit":  "Bottle",
+        "price":  12500
+    },
+    {
+        "supplier":  "Amal Pharma",
+        "tradeName":  "Tobracin eye drop",
+        "scientificName":  "Tobramycin",
+        "unit":  "Drop",
+        "price":  10356
+    },
+    {
+        "supplier":  "Dar Al-Yaz",
+        "tradeName":  "Tetracycline E.O 1%",
+        "scientificName":  "Tetracycline",
+        "unit":  "Tube",
+        "price":  53000
+    },
+    {
+        "supplier":  "Dar Al-Yaz",
+        "tradeName":  "Tetracycline skin 3%",
+        "scientificName":  "Tetracycline",
+        "unit":  "Tube",
+        "price":  2950
+    },
+    {
+        "supplier":  "Saeed",
+        "tradeName":  "Flamyd Syrup",
+        "scientificName":  "Metronidazole",
+        "unit":  "Bottle",
+        "price":  4500
+    },
+    {
+        "supplier":  "Azza Medical",
+        "tradeName":  "Anallerge Syrup",
+        "scientificName":  "Chlorpheniramine",
+        "unit":  "Bottle",
+        "price":  5208
+    },
+    {
+        "supplier":  "Azza Medical",
+        "tradeName":  "Clopacric 75mg",
+        "scientificName":  "Clopidogrel",
+        "unit":  "Box",
+        "price":  7980
+    },
+    {
+        "supplier":  "Azza Medical",
+        "tradeName":  "Devil Condom (3pcs)",
+        "scientificName":  "-",
+        "unit":  "Box",
+        "price":  3600
+    },
+    {
+        "supplier":  "Azza Medical",
+        "tradeName":  "Dexazone 0.5mg (60 tabs)",
+        "scientificName":  "Dexamethasone",
+        "unit":  "Box",
+        "price":  27562
+    },
+    {
+        "supplier":  "Azza Medical",
+        "tradeName":  "Dramenex 50mg",
+        "scientificName":  "Dimenhydrinate",
+        "unit":  "Box",
+        "price":  7875
+    },
+    {
+        "supplier":  "Azza Medical",
+        "tradeName":  "Loranovil 8mg",
+        "scientificName":  "Lornoxicam",
+        "unit":  "Box",
+        "price":  15000
+    },
+    {
+        "supplier":  "Al-Shifa",
+        "tradeName":  "Fe-Full caps",
+        "scientificName":  "Ferrous sulphate/Folic",
+        "unit":  "Box",
+        "price":  5750
+    },
+    {
+        "supplier":  "Al-Amal",
+        "tradeName":  "Neurotab",
+        "scientificName":  "Vitamin B1,B6,B12",
+        "unit":  "Box",
+        "price":  18000
+    },
+    {
+        "supplier":  "Al-Roqya",
+        "tradeName":  "Cipro IV infusion 100ml",
+        "scientificName":  "Ciprofloxacin",
+        "unit":  "Drip",
+        "price":  6500
+    },
+    {
+        "supplier":  "Al-Roqya",
+        "tradeName":  "Vitafull caps",
+        "scientificName":  "Dietary supplement",
+        "unit":  "Box",
+        "price":  7500
+    },
+    {
+        "supplier":  "Al-Shihab",
+        "tradeName":  "Sanotact junior omega3 Syrup",
+        "scientificName":  "Multivitamin/Mineral",
+        "unit":  "Pcs",
+        "price":  50000
+    },
+    {
+        "supplier":  "Al-Shihab",
+        "tradeName":  "Orazone Syrup",
+        "scientificName":  "Dexamethasone",
+        "unit":  "Bottle",
+        "price":  12000
+    },
+    {
+        "supplier":  "Al-Shihab",
+        "tradeName":  "Bronchopro syrup",
+        "scientificName":  "Ambroxol hydrochloride",
+        "unit":  "Bottle",
+        "price":  4800
+    },
+    {
+        "supplier":  "Al-Shihab",
+        "tradeName":  "Clavimox 228.5mg susp",
+        "scientificName":  "Amoxicillin/Clavulanate",
+        "unit":  "Bottle",
+        "price":  9200
+    },
+    {
+        "supplier":  "Al-Shihab",
+        "tradeName":  "Biguaphage XR 1000mg",
+        "scientificName":  "Metformin",
+        "unit":  "Box",
+        "price":  16000
+    },
+    {
+        "supplier":  "Al-Shihab",
+        "tradeName":  "Congestinol caps",
+        "scientificName":  "Phenylephrine/Panadol",
+        "unit":  "Bottle",
+        "price":  16640
+    },
+    {
+        "supplier":  "Al-Shihab",
+        "tradeName":  "Glynuvia 100mg",
+        "scientificName":  "Sitagliptin",
+        "unit":  "Box",
+        "price":  53760
+    },
+    {
+        "supplier":  "Al-Shihab",
+        "tradeName":  "Glynuvia 50mg",
+        "scientificName":  "Sitagliptin",
+        "unit":  "Box",
+        "price":  44800
+    },
+    {
+        "supplier":  "Al-Ma\u0027mal",
+        "tradeName":  "Diclocare inj 75mg(5amp)",
+        "scientificName":  "Diclofenac Sodium",
+        "unit":  "Box",
+        "price":  4500
+    },
+    {
+        "supplier":  "Al-Ma\u0027mal",
+        "tradeName":  "Xykaa I.M inj 250mg(5amps)",
+        "scientificName":  "Paracetamol",
+        "unit":  "Box",
+        "price":  8000
+    },
+    {
+        "supplier":  "Ibn Sina",
+        "tradeName":  "Maribone",
+        "scientificName":  "Calcium/Alfacalcidol",
+        "unit":  "Box",
+        "price":  16000
+    },
+    {
+        "supplier":  "Ibn Sina",
+        "tradeName":  "SMARTH Wound Gel",
+        "scientificName":  "Wound Treatment",
+        "unit":  "Tube",
+        "price":  3900
+    },
+    {
+        "supplier":  "Pansh Pharma",
+        "tradeName":  "Allermine inj 10mg",
+        "scientificName":  "Chlorpheniramine",
+        "unit":  "vial",
+        "price":  700
+    },
+    {
+        "supplier":  "Pansh Pharma",
+        "tradeName":  "CLOPRA 5mg inj",
+        "scientificName":  "Metoclopramide",
+        "unit":  "Amp",
+        "price":  800
+    },
+    {
+        "supplier":  "Pansh Pharma",
+        "tradeName":  "Diclomax 25mg*3ml (50amp)",
+        "scientificName":  "Diclofenac Sodium",
+        "unit":  "Box",
+        "price":  36000
+    },
+    {
+        "supplier":  "Pansh Pharma",
+        "tradeName":  "HYOMAX 20mg inj",
+        "scientificName":  "Hyoscine Butylbromide",
+        "unit":  "Amp",
+        "price":  950
+    },
+    {
+        "supplier":  "Pansh Pharma",
+        "tradeName":  "panol 1g inf",
+        "scientificName":  "paracetamol",
+        "unit":  "Bottle",
+        "price":  6250
+    },
+    {
+        "supplier":  "Pansh Pharma",
+        "tradeName":  "Vancom 1g Inj",
+        "scientificName":  "Vancomycin",
+        "unit":  "vial",
+        "price":  25000
+    },
+    {
+        "supplier":  "Ghayr Al-Noor",
+        "tradeName":  "Ecuf drop",
+        "scientificName":  "Herbal Cough drop",
+        "unit":  "Drop",
+        "price":  4500
+    },
+    {
+        "supplier":  "Ghayr Al-Noor",
+        "tradeName":  "Ecuf forte syrup",
+        "scientificName":  "Herbal Cough syrup",
+        "unit":  "Bottle",
+        "price":  5000
+    },
+    {
+        "supplier":  "Ghayr Al-Noor",
+        "tradeName":  "Vital Caps",
+        "scientificName":  "Multivitamin/Mineral",
+        "unit":  "Box",
+        "price":  8000
+    },
+    {
+        "supplier":  "Seha Medical",
+        "tradeName":  "Kadomet 250mg",
+        "scientificName":  "Methyldopa",
+        "unit":  "Box",
+        "price":  21000
+    },
+    {
+        "supplier":  "Milano",
+        "tradeName":  "Melanthenol cream",
+        "scientificName":  "D-panthenol",
+        "unit":  "Tube",
+        "price":  24500
+    },
+    {
+        "supplier":  "Milano",
+        "tradeName":  "Melanthenol gel",
+        "scientificName":  "D-panthenol",
+        "unit":  "Tube",
+        "price":  24500
+    },
+    {
+        "supplier":  "Hawazen Medical",
+        "tradeName":  "Mini Guava",
+        "scientificName":  "Pediatric oral drops",
+        "unit":  "Drop",
+        "price":  6500
+    },
+    {
+        "supplier":  "Wafra Pharma",
+        "tradeName":  "Amoclav 1g",
+        "scientificName":  "Amoxicillin/Clavulanate",
+        "unit":  "Box",
+        "price":  19000
+    },
+    {
+        "supplier":  "Wafra Pharma",
+        "tradeName":  "Amoclav 625mg",
+        "scientificName":  "Amoxicillin/Clavulanate",
+        "unit":  "Box",
+        "price":  17000
+    }
+]

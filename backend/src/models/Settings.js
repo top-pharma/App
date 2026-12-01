@@ -168,11 +168,16 @@ const settingsSchema = new Schema(
 
     // ─── 8. الفواتير المطبوعة ───
     print: {
-      showLogoWatermark: { type: Boolean, default: true },
-      watermarkOpacity: { type: Number, default: 0.08, min: 0, max: 0.5 },
-      invoiceHeader: { type: String, default: '', trim: true },
-      invoiceFooter: { type: String, default: 'شكراً لتعاملكم معنا', trim: true },
-    },
+  showLogoWatermark: { type: Boolean, default: true },
+  watermarkOpacity: { type: Number, default: 0.08, min: 0, max: 0.5 },
+  invoiceHeader: { type: String, default: '', trim: true },
+  invoiceFooter: { type: String, default: 'شكراً لتعاملكم معنا', trim: true },
+  // ✅ الحقول الجديدة:
+  fontSizeBase: { type: Number, default: 10, min: 8, max: 16 }, // حجم الخط الأساسي
+  logoSize: { type: Number, default: 65, min: 40, max: 120 },   // عرض الشعار بالبكسل
+  qrSize: { type: Number, default: 144, min: 80, max: 200 },    // حجم الـ QR بالبكسل
+  watermarkSize: { type: Number, default: 120, min: 80, max: 200 }, // حجم العلامة المائية (مم)
+},
 
     updatedBy: {
       type: Schema.Types.ObjectId,

@@ -9,6 +9,10 @@
  * ✅ v22.2 (2026-11-28) — LAN:
  * - `app.listen(PORT, '0.0.0.0')` — الاستماع على كل واجهات الشبكة
  *   (ضروري للوصول من أجهزة الشبكة المحلية، لا يضر localhost).
+ *
+ * ✅ v23.3 (2026-11-29) — PWA + CORS:
+ * - إصلاح `cors` ليقرأ من `env.CORS_ORIGIN` (مصفوفة) بدلاً من `env.FRONTEND_URL` (نص واحد).
+ * - هذا يمنع خطأ `no-response` في Service Worker عند الوصول من `localhost` أو `192.168.x.x`.
  */
 
 import express from 'express';
@@ -86,7 +90,11 @@ app.use(helmet());
 
 app.use(
   cors({
-    origin: env.FRONTEND_URL || 'http://localhost:5173',
+    // ✅ v23.3: استخدام CORS_ORIGIN (مصفوفة) لدعم localhost و IP الشبكة معاً.
+    // هذا يمنع Service Worker من الفشل (no-response) بسبب CORS.
+    origin: env.CORS_ORIGIN && env.CORS_ORIGIN.length > 0 
+      ? env.CORS_ORIGIN 
+      : (env.FRONTEND_URL || 'http://localhost:5173'),
     credentials: true,
   })
 );

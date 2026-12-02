@@ -7,7 +7,7 @@ import express from 'express';
 
 import {
   listItems, getItem, getItemByBarcode,
-  createItem, updateItem, deleteItem,
+  createItem, updateItem, deleteItem,addStockToItem,
 } from '../controllers/itemController.js';
 import { requireAuth } from '../middlewares/authMiddleware.js';
 import { requirePermissions } from '../middlewares/rbacMiddleware.js';
@@ -58,6 +58,12 @@ router.delete(
   validateParams(itemIdParamsSchema),
   auditAction({ action: AUDIT_ACTIONS.DELETE, resource: 'Item', description: 'تعطيل صنف' }),
   deleteItem
+);
+
+router.post(
+  '/:id/add-stock',
+  requirePermissions('items.update'),
+  addStockToItem
 );
 
 export default router;

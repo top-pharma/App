@@ -273,14 +273,26 @@ export const getBatchesWithFefo = asyncHandler(async (req, res) => {
 
 export const listStocks = asyncHandler(async (req, res) => {
   const {
-    page, limit, item, warehouse, search, expiringIn, onlyExpired,
-    onlyQuarantined, hideZero, sortBy, sortOrder,
+    page, limit, 
+    item, itemId, // ✅ دعم كلا الاسمين
+    warehouse, search, expiringIn, onlyExpired,
+    onlyQuarantined, hideZero, availableOnly, // ✅ فلتر الدفعات المتاحة
+    sortBy, sortOrder,
   } = req.validatedQuery || req.query;
 
   const filter = {};
-  if (item) filter.item = item;
+  
+  // ✅ إصلاح: دعم كلا الاسمين (item و itemId) لضمان عدم اختلاط الأصناف
+  const targetItem = itemId || item;
+  if (targetItem) filter.item = targetItem;
+  
   if (warehouse) filter.warehouse = warehouse;
-  if (hideZero) filter.quantity = { $gt: 0 };
+  
+  // ✅ فلتر الدفعات المتاحة (الكمية > 0)
+  if (hideZero || availableOnly === 'true' || availableOnly === true) {
+    filter.quantity = { $gt: 0 };
+  }
+  
   if (onlyQuarantined) filter.isQuarantined = true;
 
   if (onlyExpired) {

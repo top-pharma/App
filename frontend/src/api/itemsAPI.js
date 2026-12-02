@@ -38,6 +38,11 @@ export async function deleteItem(id) {
   return data.data;
 }
 
+export async function addStockToItem(id, payload) {
+  const { data } = await axiosInstance.post(`/items/${id}/add-stock`, payload);
+  return data;
+}
+
 export default {
   listItems,
   getItem,
@@ -45,4 +50,5 @@ export default {
   createItem,
   updateItem,
   deleteItem,
+  addStockToItem,
 };

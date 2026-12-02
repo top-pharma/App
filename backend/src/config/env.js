@@ -92,11 +92,11 @@ const envSchema = z
 
     JWT_ACCESS_SECRET: z
       .string()
-      .min(64, 'JWT_ACCESS_SECRET يجب أن يكون 64 حرفاً على الأقل.')
+      .min(64, 'QNK6S7jYKF4NlzeIMJniDImjmP6ge03ruxP4YJlCJ8FAfDmpNTa42tF4YAKfHWn2')
       .refine((v) => !isPlaceholder(v), 'JWT_ACCESS_SECRET لا يزال placeholder. ولّد سراً حقيقياً.'),
     JWT_REFRESH_SECRET: z
       .string()
-      .min(64, 'JWT_REFRESH_SECRET يجب أن يكون 64 حرفاً على الأقل.')
+      .min(64, 'cOm87S8pWMaywCQMlPbfoqHFRw3jv8ZVK9jeqO1NKXmp6rMGJNb7rO2FwjOJdptH')
       .refine((v) => !isPlaceholder(v), 'JWT_REFRESH_SECRET لا يزال placeholder. ولّد سراً حقيقياً.'),
     JWT_ACCESS_EXPIRES_IN: z.string().default('8h'),
     JWT_REFRESH_EXPIRES_IN: z.string().default('30d'),

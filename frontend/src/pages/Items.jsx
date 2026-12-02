@@ -2,17 +2,21 @@
  * @file ItemsPage.jsx
  * @description صفحة إدارة الأصناف — قائمة + بحث + إنشاء + تعديل + تعطيل.
  *
+ * ✅ v10.23 (2026-12-02):
+ * - زر "عرض" → /inventory/items/:id (صفحة تفاصيل الصنف — بدون جدول دفعات).
+ * - زر "الدفعات" (جديد) → /inventory/stock?item=<id> (الدفعات التفصيلية).
+ * - الفصل: تفاصيل = بيانات، stock = دفعات.
+ *
  * ✅ v10.20 (2026-11-21):
- * - إصلاح: duplicate key 'tradeName' — حذف عمود "الاسم التجاري" المكرر.
- * - إصلاح: duplicate useEffect (loadItems غير موجود + filterLowStock لم يكن يعمل).
- * - دمج: filterLowStock + filterAvailable في useEffect واحد.
- * - إضافة: شارة "غير متاح" (#6) في عمود "الصنف".
+ * - إصلاح duplicate key 'tradeName'.
+ * - دمج filterLowStock + filterAvailable.
+ * - شارة "غير متاح" (#6).
  */
 
 import { useEffect, useState } from 'react';
 import {
   AlertTriangle, ArrowRight, Pencil, Plus, History, PackageCheck,
-  Search, Trash2, Eye,
+  Search, Trash2, Eye, Layers,
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -45,7 +49,7 @@ function ItemsPage() {
   const [search, setSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState('');
   const [filterActive, setFilterActive] = useState('all');
-  const [filterAvailable, setFilterAvailable] = useState(false); // ✅ #6
+  const [filterAvailable, setFilterAvailable] = useState(false);
   const [filterLowStock, setFilterLowStock] = useState(false);
   const [page, setPage] = useState(PAGINATION.DEFAULT_PAGE);
   const [limit, setLimit] = useState(PAGINATION.DEFAULT_LIMIT);
@@ -57,14 +61,14 @@ function ItemsPage() {
   const [deleting, setDeleting] = useState(false);
 
   // ═══════════════════════════════════════════════
-  // 1. تحميل القائمة (useEffect واحد فقط — مُصلح)
+  // 1. تحميل القائمة
   // ═══════════════════════════════════════════════
   useEffect(() => {
     const params = { page, limit };
     if (search) params.search = search;
     if (filterCategory) params.category = filterCategory;
     if (filterActive !== 'all') params.isActive = filterActive === 'active';
-    if (filterAvailable) params.available = true;   // ✅ #6
+    if (filterAvailable) params.available = true;
     if (filterLowStock) params.lowStock = true;
 
     fetchItems(params);
@@ -134,7 +138,7 @@ function ItemsPage() {
   );
 
   // ═══════════════════════════════════════════════
-  // 7. أعمدة الجدول (بدون تكرار key)
+  // 7. أعمدة الجدول
   // ═══════════════════════════════════════════════
   const columns = [
     {
@@ -144,7 +148,6 @@ function ItemsPage() {
         <div>
           <div className="flex items-center gap-2 flex-wrap">
             <p className="font-medium text-neutral-900">{row.tradeName}</p>
-            {/* ✅ #6: شارة عدم التوفر */}
             {row.isAvailable === false && (
               <span className="inline-block px-2 py-0.5 rounded-full text-[10px] font-bold bg-danger-100 text-danger-800">
                 غير متاح
@@ -208,48 +211,79 @@ function ItemsPage() {
       key: 'actions',
       label: 'إجراءات',
       align: 'center',
-      width: '180px',
-      render: (row) => (
-        <div className="flex items-center justify-center gap-1">
-          <Button variant="ghost" size="sm" icon={Eye} onClick={() => navigate(`/inventory/items/${row.id}`)} title="عرض">
-            {''}
-          </Button>
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={History}
-            onClick={() => {
-              const targetId = row._id || row.id;
-              // eslint-disable-next-line no-console
-              console.log('[Items] حركة الصنف — targetId:', targetId, 'row:', row);
-              if (!targetId || targetId === 'undefined' || targetId === 'null' || targetId === '') {
-                toast.error('معرّف الصنف مفقود. أعد تحميل الصفحة.');
-                return;
-              }
-              navigate(`/reports/item-movement/${targetId}`);
-            }}
-            title="حركة الصنف (تتبع batch)"
-            className="text-info-600 hover:bg-info-50"
-          >
-            {''}
-          </Button>
-          <Button variant="ghost" size="sm" icon={Pencil} onClick={() => openEditForm(row)} title="تعديل">
-            {''}
-          </Button>
-          {isAdmin && row.isActive && (
+      width: '220px',
+      render: (row) => {
+        const rowId = row.id || row._id;
+        return (
+          <div className="flex items-center justify-center gap-1">
+            {/* ✅ v10.23: عرض → صفحة تفاصيل الصنف (بيانات فقط، بدون دفعات) */}
             <Button
               variant="ghost"
               size="sm"
-              icon={Trash2}
-              onClick={() => setConfirmDelete(row)}
-              title="تعطيل"
-              className="text-danger-600 hover:bg-danger-50"
+              icon={Eye}
+              onClick={() => {
+                if (!rowId) { toast.error('معرّف الصنف مفقود.'); return; }
+                navigate(`/inventory/items/${rowId}`);
+              }}
+              title="عرض تفاصيل الصنف"
             >
               {''}
             </Button>
-          )}
-        </div>
-      ),
+
+            {/* ✅ v10.23: الدفعات → stock مفلترة */}
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Layers}
+              onClick={() => {
+                if (!rowId) { toast.error('معرّف الصنف مفقود.'); return; }
+                navigate(`/inventory/stock?item=${rowId}`);
+              }}
+              title="عرض الدفعات في المخزون"
+              className="text-primary-600 hover:bg-primary-50"
+            >
+              {''}
+            </Button>
+
+            {/* حركة الصنف */}
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={History}
+              onClick={() => {
+                if (!rowId || rowId === 'undefined' || rowId === 'null' || rowId === '') {
+                  toast.error('معرّف الصنف مفقود. أعد تحميل الصفحة.');
+                  return;
+                }
+                navigate(`/reports/item-movement/${rowId}`);
+              }}
+              title="حركة الصنف (تتبع batch)"
+              className="text-info-600 hover:bg-info-50"
+            >
+              {''}
+            </Button>
+
+            {/* تعديل */}
+            <Button variant="ghost" size="sm" icon={Pencil} onClick={() => openEditForm(row)} title="تعديل">
+              {''}
+            </Button>
+
+            {/* تعطيل */}
+            {isAdmin && row.isActive && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={Trash2}
+                onClick={() => setConfirmDelete(row)}
+                title="تعطيل"
+                className="text-danger-600 hover:bg-danger-50"
+              >
+                {''}
+              </Button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 
@@ -258,7 +292,6 @@ function ItemsPage() {
   // ═══════════════════════════════════════════════
   return (
     <div className="space-y-6">
-      {/* الترويسة */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3">
           <Link to="/inventory" className="p-2 rounded-md text-neutral-500 hover:bg-neutral-100 transition-colors" title="رجوع">
@@ -272,7 +305,6 @@ function ItemsPage() {
         <Button icon={Plus} onClick={openCreateForm}>صنف جديد</Button>
       </div>
 
-      {/* الفلاتر */}
       <Card noPadding>
         <div className="p-4 space-y-3">
           <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
@@ -301,15 +333,11 @@ function ItemsPage() {
               <option value="active">نشط</option>
               <option value="inactive">معطّل</option>
             </select>
-            {/* ✅ #6: فلتر المتاحة فقط */}
             <label className="flex items-center gap-2 cursor-pointer px-3 py-2 rounded-md border border-neutral-300 bg-white hover:bg-neutral-50">
               <input
                 type="checkbox"
                 checked={filterAvailable}
-                onChange={(e) => {
-                  setFilterAvailable(e.target.checked);
-                  setPage(1);
-                }}
+                onChange={(e) => { setFilterAvailable(e.target.checked); setPage(1); }}
                 className="w-4 h-4 rounded border-neutral-300 text-primary-600 focus:ring-primary-500"
               />
               <span className="text-sm text-neutral-700 flex items-center gap-1.5 whitespace-nowrap">
@@ -333,7 +361,6 @@ function ItemsPage() {
         </div>
       </Card>
 
-      {/* Error */}
       {error && (
         <div className="bg-danger-50 border border-danger-200 rounded-lg p-3 flex items-center justify-between text-sm">
           <span className="text-danger-800">{error}</span>
@@ -341,7 +368,6 @@ function ItemsPage() {
         </div>
       )}
 
-      {/* الجدول */}
       <Card noPadding>
         <div className="p-4">
           <Table
@@ -365,7 +391,6 @@ function ItemsPage() {
         </div>
       </Card>
 
-      {/* Modal: إنشاء/تعديل */}
       <Modal
         isOpen={isFormOpen}
         onClose={closeForm}
@@ -380,7 +405,6 @@ function ItemsPage() {
         />
       </Modal>
 
-      {/* تأكيد التعطيل */}
       <ConfirmDialog
         isOpen={Boolean(confirmDelete)}
         onClose={() => setConfirmDelete(null)}

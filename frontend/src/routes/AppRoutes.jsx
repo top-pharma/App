@@ -40,13 +40,13 @@ const Inventory = lazy(() => import('../pages/Inventory.jsx'));
 const Categories = lazy(() => import('../pages/Categories.jsx'));
 const Warehouses = lazy(() => import('../pages/Warehouses.jsx'));
 const Items = lazy(() => import('../pages/Items.jsx'));
+const ItemDetailPage = lazy(() => import('../pages/Items/ItemDetailPage.jsx'));
 const Suppliers = lazy(() => import('../pages/Suppliers.jsx'));
 const Customers = lazy(() => import('../pages/Customers.jsx'));
 const Stock = lazy(() => import('../pages/Stock.jsx'));
 const StocktakePage = lazy(() => import('../pages/StocktakePage.jsx'));
 const StockAdjustmentsPage = lazy(() => import('../pages/StockAdjustments.jsx'));
 const StockAdjustmentDetail = lazy(() => import('../pages/StockAdjustmentDetail.jsx'));
-
 // ═══════════════════════════════════════════════════════════
 // 4. Phase 2 — Sales
 // ═══════════════════════════════════════════════════════════
@@ -166,6 +166,7 @@ function AppRoutes() {
           <Route path="inventory/categories" element={<Categories />} />
           <Route path="inventory/warehouses" element={<Warehouses />} />
           <Route path="inventory/items" element={<Items />} />
+          <Route path="inventory/items/:id" element={<ItemDetailPage />} /> 
           <Route path="inventory/suppliers" element={<Suppliers />} />
           <Route path="inventory/customers" element={<Customers />} />
           <Route path="inventory/stock" element={<Stock />} />

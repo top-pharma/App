@@ -1,11 +1,11 @@
-/**
+﻿/**
  * @file itemController.js
- * @description منطق إدارة الأصناف (CRUD + البحث بالباركود + تحت حد الطلب).
+ * @description Ù…Ù†Ø·Ù‚ Ø¥Ø¯Ø§Ø±Ø© Ø§Ù„Ø£ØµÙ†Ø§Ù (CRUD + Ø§Ù„Ø¨Ø­Ø« Ø¨Ø§Ù„Ø¨Ø§Ø±ÙƒÙˆØ¯ + ØªØ­Øª Ø­Ø¯ Ø§Ù„Ø·Ù„Ø¨).
  *
- * ✅ v10.21 (2026-11-21):
- * - إصلاح 409 على units.base.barcode:
- *   sparse:true لا يتجاهل '' (فقط الحقل الغائب)، لذلك نُنظّف
- *   barcode من كل unit قبل الحفظ (sanitizeUnitBarcodes).
+ * âœ… v10.21 (2026-11-21):
+ * - Ø¥ØµÙ„Ø§Ø­ 409 Ø¹Ù„Ù‰ units.base.barcode:
+ *   sparse:true Ù„Ø§ ÙŠØªØ¬Ø§Ù‡Ù„ '' (ÙÙ‚Ø· Ø§Ù„Ø­Ù‚Ù„ Ø§Ù„ØºØ§Ø¦Ø¨)ØŒ Ù„Ø°Ù„Ùƒ Ù†ÙÙ†Ø¸Ù‘Ù
+ *   barcode Ù…Ù† ÙƒÙ„ unit Ù‚Ø¨Ù„ Ø§Ù„Ø­ÙØ¸ (sanitizeUnitBarcodes).
  */
 
 import { AUDIT_ACTIONS } from '../models/AuditLog.js';
@@ -15,7 +15,7 @@ import { Stock } from '../models/Stock.js';
 import { Warehouse } from '../models/Warehouse.js';
 import { AppError, asyncHandler } from '../middlewares/errorMiddleware.js';
 import { logAuditEvent } from '../middlewares/auditLogMiddleware.js';
-
+import accountingService from '../services/accountingService.js';
 // ============================================================
 // Helpers
 // ============================================================
@@ -47,7 +47,7 @@ const buildItemPayload = (item) => ({
   notes: item.notes || '',
   minMarginPercent: item.minMarginPercent ?? null,
   maxDiscountPercent: item.maxDiscountPercent ?? null,
-  // ✅ #6: حالة التوفر
+  // âœ… #6: Ø­Ø§Ù„Ø© Ø§Ù„ØªÙˆÙØ±
   isAvailable: item.isAvailable !== undefined ? Boolean(item.isAvailable) : true,
   availableQuantity: item.availableQuantity !== undefined ? Number(item.availableQuantity) : null,
   createdAt: item.createdAt,
@@ -63,7 +63,7 @@ const ensureCategoryExists = async (categoryName) => {
     .lean();
   if (!exists) {
     throw new AppError(
-      `التصنيف "${categoryName}" غير موجود أو معطّل.`,
+      `Ø§Ù„ØªØµÙ†ÙŠÙ "${categoryName}" ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯ Ø£Ùˆ Ù…Ø¹Ø·Ù‘Ù„.`,
       400,
       'CATEGORY_NOT_FOUND'
     );
@@ -79,7 +79,7 @@ const ensureWarehouseExists = async (warehouseId) => {
     .select('_id')
     .lean();
   if (!exists) {
-    throw new AppError('المخزن غير موجود أو معطّل.', 400, 'WAREHOUSE_NOT_FOUND');
+    throw new AppError('Ø§Ù„Ù…Ø®Ø²Ù† ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯ Ø£Ùˆ Ù…Ø¹Ø·Ù‘Ù„.', 400, 'WAREHOUSE_NOT_FOUND');
   }
 };
 
@@ -89,16 +89,16 @@ const ensureBarcodeUnique = async (barcode, excludeId = null) => {
   if (excludeId) query._id = { $ne: excludeId };
   const existing = await Item.findOne(query).select('_id').lean();
   if (existing) {
-    throw new AppError('الباركود مستخدم في صنف آخر.', 409, 'BARCODE_TAKEN');
+    throw new AppError('Ø§Ù„Ø¨Ø§Ø±ÙƒÙˆØ¯ Ù…Ø³ØªØ®Ø¯Ù… ÙÙŠ ØµÙ†Ù Ø¢Ø®Ø±.', 409, 'BARCODE_TAKEN');
   }
 };
 
 /**
- * ✅ إصلاح 409: sparse:true لا يتجاهل '' — فقط الحقل الغائب.
- * نحذف barcode إذا كان '' أو null من كل الوحدات قبل الحفظ.
+ * âœ… Ø¥ØµÙ„Ø§Ø­ 409: sparse:true Ù„Ø§ ÙŠØªØ¬Ø§Ù‡Ù„ '' â€” ÙÙ‚Ø· Ø§Ù„Ø­Ù‚Ù„ Ø§Ù„ØºØ§Ø¦Ø¨.
+ * Ù†Ø­Ø°Ù barcode Ø¥Ø°Ø§ ÙƒØ§Ù† '' Ø£Ùˆ null Ù…Ù† ÙƒÙ„ Ø§Ù„ÙˆØ­Ø¯Ø§Øª Ù‚Ø¨Ù„ Ø§Ù„Ø­ÙØ¸.
  *
- * @param {Object} units — units.base / units.packaging / units.smallest
- * @returns {Object} units مُنظَّف (بدون barcode إذا كان فارغاً)
+ * @param {Object} units â€” units.base / units.packaging / units.smallest
+ * @returns {Object} units Ù…ÙÙ†Ø¸ÙŽÙ‘Ù (Ø¨Ø¯ÙˆÙ† barcode Ø¥Ø°Ø§ ÙƒØ§Ù† ÙØ§Ø±ØºØ§Ù‹)
  */
 const sanitizeUnitBarcodes = (units) => {
   if (!units || typeof units !== 'object') return units;
@@ -118,7 +118,7 @@ const sanitizeUnitBarcodes = (units) => {
 };
 
 // ============================================================
-// 1) القراءة
+// 1) Ø§Ù„Ù‚Ø±Ø§Ø¡Ø©
 // ============================================================
 
 export const listItems = asyncHandler(async (req, res) => {
@@ -130,7 +130,7 @@ export const listItems = asyncHandler(async (req, res) => {
   if (category) filter.category = category;
   if (typeof isActive === 'boolean') filter.isActive = isActive;
 
-  // ✅ #6: فلتر available — يستبعد الأصناف التي كل دفعاتها منتهية أو نفدت
+  // âœ… #6: ÙÙ„ØªØ± available â€” ÙŠØ³ØªØ¨Ø¹Ø¯ Ø§Ù„Ø£ØµÙ†Ø§Ù Ø§Ù„ØªÙŠ ÙƒÙ„ Ø¯ÙØ¹Ø§ØªÙ‡Ø§ Ù…Ù†ØªÙ‡ÙŠØ© Ø£Ùˆ Ù†ÙØ¯Øª
   if (available === true) {
     const now = new Date();
 
@@ -200,7 +200,7 @@ export const listItems = asyncHandler(async (req, res) => {
     });
   }
 
-  // lowStock = true: نحسب إجمالي Stock لكل صنف مطابق.
+  // lowStock = true: Ù†Ø­Ø³Ø¨ Ø¥Ø¬Ù…Ø§Ù„ÙŠ Stock Ù„ÙƒÙ„ ØµÙ†Ù Ù…Ø·Ø§Ø¨Ù‚.
   const matchingItems = await Item.find(filter).select('_id reorderLevel');
 
   const totals = await Stock.aggregate([
@@ -243,19 +243,19 @@ export const listItems = asyncHandler(async (req, res) => {
 
 export const getItem = asyncHandler(async (req, res) => {
   const item = await Item.findById(req.params.id);
-  if (!item) throw new AppError('الصنف غير موجود.', 404, 'ITEM_NOT_FOUND');
+  if (!item) throw new AppError('Ø§Ù„ØµÙ†Ù ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯.', 404, 'ITEM_NOT_FOUND');
   return res.status(200).json({ success: true, data: buildItemPayload(item) });
 });
 
 export const getItemByBarcode = asyncHandler(async (req, res) => {
   const { barcode } = req.params;
   const item = await Item.findOne({ barcode, isActive: true });
-  if (!item) throw new AppError('لا يوجد صنف بهذا الباركود.', 404, 'ITEM_NOT_FOUND');
+  if (!item) throw new AppError('Ù„Ø§ ÙŠÙˆØ¬Ø¯ ØµÙ†Ù Ø¨Ù‡Ø°Ø§ Ø§Ù„Ø¨Ø§Ø±ÙƒÙˆØ¯.', 404, 'ITEM_NOT_FOUND');
   return res.status(200).json({ success: true, data: buildItemPayload(item) });
 });
 
 // ============================================================
-// 2) الإنشاء
+// 2) Ø§Ù„Ø¥Ù†Ø´Ø§Ø¡
 // ============================================================
 
 export const createItem = asyncHandler(async (req, res) => {
@@ -276,7 +276,7 @@ export const createItem = asyncHandler(async (req, res) => {
     registrationNumber: data.registrationNumber || '',
     dosageForm: data.dosageForm || '',
     strength: data.strength || '',
-    units: sanitizeUnitBarcodes(data.units),   // ✅ إصلاح 409
+    units: sanitizeUnitBarcodes(data.units),   // âœ… Ø¥ØµÙ„Ø§Ø­ 409
     supportedUnits: data.supportedUnits || [],
     defaultSaleUnit: data.defaultSaleUnit || '',
     reorderLevel: data.reorderLevel || 0,
@@ -284,8 +284,8 @@ export const createItem = asyncHandler(async (req, res) => {
     prescriptionRequired: Boolean(data.prescriptionRequired),
     storageConditions: data.storageConditions || '',
     notes: data.notes || '',
-    minMarginPercent: data.minMarginPercent ?? null,   // ✅ Phase 2.5
-    maxDiscountPercent: data.maxDiscountPercent ?? null, // ✅ Phase 2.5
+    minMarginPercent: data.minMarginPercent ?? null,   // âœ… Phase 2.5
+    maxDiscountPercent: data.maxDiscountPercent ?? null, // âœ… Phase 2.5
     isActive: true,
     createdBy: req.user._id,
   });
@@ -295,7 +295,7 @@ export const createItem = asyncHandler(async (req, res) => {
     action: AUDIT_ACTIONS.CREATE,
     resource: 'Item',
     resourceId: item._id,
-    description: `إنشاء صنف: ${item.tradeName} (${item.scientificName})`,
+    description: `Ø¥Ù†Ø´Ø§Ø¡ ØµÙ†Ù: ${item.tradeName} (${item.scientificName})`,
     success: true,
     meta: {
       after: {
@@ -311,7 +311,7 @@ export const createItem = asyncHandler(async (req, res) => {
 });
 
 // ============================================================
-// 3) التعديل
+// 3) Ø§Ù„ØªØ¹Ø¯ÙŠÙ„
 // ============================================================
 
 export const updateItem = asyncHandler(async (req, res) => {
@@ -319,7 +319,7 @@ export const updateItem = asyncHandler(async (req, res) => {
   const updates = req.body;
 
   const item = await Item.findById(id);
-  if (!item) throw new AppError('الصنف غير موجود.', 404, 'ITEM_NOT_FOUND');
+  if (!item) throw new AppError('Ø§Ù„ØµÙ†Ù ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯.', 404, 'ITEM_NOT_FOUND');
 
   const before = {
     tradeName: item.tradeName,
@@ -344,7 +344,7 @@ export const updateItem = asyncHandler(async (req, res) => {
     'category', 'barcode', 'registrationNumber', 'dosageForm', 'strength',
     'units', 'supportedUnits', 'defaultSaleUnit', 'reorderLevel', 'warehouse',
     'prescriptionRequired', 'storageConditions', 'notes', 'isActive',
-    'minMarginPercent', 'maxDiscountPercent',   // ✅ Phase 2.5
+    'minMarginPercent', 'maxDiscountPercent',   // âœ… Phase 2.5
   ];
 
   for (const field of allowedFields) {
@@ -354,7 +354,7 @@ export const updateItem = asyncHandler(async (req, res) => {
       } else if (field === 'warehouse' && updates[field] === '') {
         item[field] = null;
       } else if (field === 'units') {
-        item[field] = sanitizeUnitBarcodes(updates[field]);   // ✅ إصلاح 409
+        item[field] = sanitizeUnitBarcodes(updates[field]);   // âœ… Ø¥ØµÙ„Ø§Ø­ 409
       } else {
         item[field] = updates[field];
       }
@@ -368,7 +368,7 @@ export const updateItem = asyncHandler(async (req, res) => {
     action: AUDIT_ACTIONS.UPDATE,
     resource: 'Item',
     resourceId: item._id,
-    description: `تعديل صنف: ${item.tradeName}`,
+    description: `ØªØ¹Ø¯ÙŠÙ„ ØµÙ†Ù: ${item.tradeName}`,
     success: true,
     meta: {
       before,
@@ -386,18 +386,18 @@ export const updateItem = asyncHandler(async (req, res) => {
 });
 
 // ============================================================
-// 4) الحذف (Soft Delete)
+// 4) Ø§Ù„Ø­Ø°Ù (Soft Delete)
 // ============================================================
 
 export const deleteItem = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const item = await Item.findById(id);
-  if (!item) throw new AppError('الصنف غير موجود.', 404, 'ITEM_NOT_FOUND');
+  if (!item) throw new AppError('Ø§Ù„ØµÙ†Ù ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯.', 404, 'ITEM_NOT_FOUND');
 
   if (!item.isActive) {
     return res.status(200).json({
       success: true,
-      data: { message: 'الصنف معطّل بالفعل.' },
+      data: { message: 'Ø§Ù„ØµÙ†Ù Ù…Ø¹Ø·Ù‘Ù„ Ø¨Ø§Ù„ÙØ¹Ù„.' },
     });
   }
 
@@ -407,7 +407,7 @@ export const deleteItem = asyncHandler(async (req, res) => {
   });
   if (stockCount > 0) {
     throw new AppError(
-      `لا يمكن تعطيل الصنف — يوجد رصيد في ${stockCount} دفعة.`,
+      `Ù„Ø§ ÙŠÙ…ÙƒÙ† ØªØ¹Ø·ÙŠÙ„ Ø§Ù„ØµÙ†Ù â€” ÙŠÙˆØ¬Ø¯ Ø±ØµÙŠØ¯ ÙÙŠ ${stockCount} Ø¯ÙØ¹Ø©.`,
       409,
       'ITEM_HAS_STOCK'
     );
@@ -421,7 +421,7 @@ export const deleteItem = asyncHandler(async (req, res) => {
     action: AUDIT_ACTIONS.DELETE,
     resource: 'Item',
     resourceId: item._id,
-    description: `تعطيل صنف: ${item.tradeName}`,
+    description: `ØªØ¹Ø·ÙŠÙ„ ØµÙ†Ù: ${item.tradeName}`,
     success: true,
     meta: {
       before: { tradeName: item.tradeName, isActive: true },
@@ -431,7 +431,96 @@ export const deleteItem = asyncHandler(async (req, res) => {
 
   return res.status(200).json({
     success: true,
-    data: { message: 'تم تعطيل الصنف.' },
+    data: { message: 'ØªÙ… ØªØ¹Ø·ÙŠÙ„ Ø§Ù„ØµÙ†Ù.' },
+  });
+});
+
+// ============================================================
+// 5) Ø¥Ø¶Ø§ÙØ© ÙƒÙ…ÙŠØ© Ù„ØµÙ†Ù (Ø¥Ù†Ø´Ø§Ø¡ Ø¯ÙØ¹Ø© Ø¬Ø¯ÙŠØ¯Ø©)
+// ============================================================
+
+export const addStockToItem = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const { quantity, unitCost, expiryDate, productionDate, supplierId } = req.body;
+
+  const item = await Item.findById(id);
+  if (!item) throw new AppError('Ø§Ù„ØµÙ†Ù ØºÙŠØ± Ù…ÙˆØ¬ÙˆØ¯.', 404, 'ITEM_NOT_FOUND');
+
+  // 1. ØªÙˆÙ„ÙŠØ¯ Ø±Ù‚Ù… Ø¯ÙØ¹Ø© ØªÙ„Ù‚Ø§Ø¦ÙŠ ÙØ±ÙŠØ¯
+  const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+  const random = Math.floor(Math.random() * 1000).toString().padStart(3, '0');
+  const batchNumber = `BATCH-MANUAL-${dateStr}-${random}`;
+
+  // 2. Ø§Ø®ØªÙŠØ§Ø± Ø§Ù„Ù…Ø®Ø²Ù† (Ø§Ù„Ø§ÙØªØ±Ø§Ø¶ÙŠ Ø¥Ù† Ù„Ù… ÙŠØ­Ø¯Ø¯)
+  let warehouseId = item.warehouse;
+  if (!warehouseId) {
+    const defaultWarehouse = await Warehouse.findOne({ isDefault: true, isActive: true }).lean();
+    warehouseId = defaultWarehouse ? defaultWarehouse._id : null;
+  }
+
+  // 3. Ø¥Ù†Ø´Ø§Ø¡ Ø³Ø¬Ù„ Ø§Ù„Ù…Ø®Ø²ÙˆÙ† (Stock)
+  const newStock = await Stock.create({
+    item: item._id,
+    batch: batchNumber,
+    warehouse: warehouseId,
+    quantity: Number(quantity),
+    unitCost: Number(unitCost),
+    unitPrice: Number(unitCost) * 1.2, // Ø³Ø¹Ø± Ø¨ÙŠØ¹ Ø§ÙØªØ±Ø§Ø¶ÙŠ Ù…Ø¨Ø¯Ø¦ÙŠ (Ù‡Ø§Ù…Ø´ 20%)
+    expiry: new Date(expiryDate),
+    productionDate: productionDate ? new Date(productionDate) : null,
+    supplier: supplierId || null,
+    createdBy: req.user._id,
+    notes: 'Ø¥Ø¶Ø§ÙØ© ÙƒÙ…ÙŠØ© ÙŠØ¯ÙˆÙŠØ© (Manual Stock Addition)',
+    lastReceivedAt: new Date(),
+  });
+
+  // 4. Ø¥Ù†Ø´Ø§Ø¡ Ø§Ù„Ù‚ÙŠØ¯ Ø§Ù„Ù…Ø­Ø§Ø³Ø¨ÙŠ
+  try {
+    const totalCost = Number(quantity) * Number(unitCost);
+    
+    await accountingService.createEntry({
+      entryType: 'STOCK_ADJUSTMENT',
+      entryDate: new Date(),
+      description: `Ø¥Ø¶Ø§ÙØ© ÙƒÙ…ÙŠØ© ÙŠØ¯ÙˆÙŠØ© Ù„Ù„ØµÙ†Ù ${item.tradeName} - Ø¯ÙØ¹Ø© ${batchNumber}`,
+      lines: [
+        {
+          accountCode: accountingService.ACCOUNT_CODES.INVENTORY, // Ù…Ø¯ÙŠÙ†: Ø§Ù„Ù…Ø®Ø²ÙˆÙ†
+          accountName: 'Ø§Ù„Ù…Ø®Ø²ÙˆÙ†',
+          debit: totalCost,
+          credit: 0,
+          description: 'Ø¥Ø¯Ø®Ø§Ù„ Ù…Ø®Ø²ÙˆÙ† ÙŠØ¯ÙˆÙŠ',
+        },
+        {
+          accountCode: accountingService.ACCOUNT_CODES.OPENING_EQUITY, // Ø¯Ø§Ø¦Ù†: Ø­Ù‚ÙˆÙ‚ Ù…Ù„ÙƒÙŠØ© / ØªØ³ÙˆÙŠØ©
+          accountName: 'ØªØ³ÙˆÙŠØ§Øª Ø§Ù„Ù…Ø®Ø²ÙˆÙ†',
+          debit: 0,
+          credit: totalCost,
+          description: 'Ù‚ÙŠØ¯ Ø¥Ø¶Ø§ÙØ© ÙƒÙ…ÙŠØ©',
+        }
+      ],
+      sourceType: 'Stock',
+      sourceId: newStock._id,
+      user: req.user,
+    });
+  } catch (err) {
+    console.error('âŒ ÙØ´Ù„ Ø¥Ù†Ø´Ø§Ø¡ Ø§Ù„Ù‚ÙŠØ¯ Ø§Ù„Ù…Ø­Ø§Ø³Ø¨ÙŠ:', err.message);
+  }
+
+  // 5. ØªØ³Ø¬ÙŠÙ„ ÙÙŠ Ø³Ø¬Ù„ Ø§Ù„ØªØ¯Ù‚ÙŠÙ‚ (Audit Log)
+  await logAuditEvent({
+    req,
+    action: AUDIT_ACTIONS.UPDATE,
+    resource: 'Item',
+    resourceId: item._id,
+    description: `Ø¥Ø¶Ø§ÙØ© ÙƒÙ…ÙŠØ© ${quantity} Ù„Ù„ØµÙ†Ù ${item.tradeName} (Ø¯ÙØ¹Ø© ${batchNumber})`,
+    success: true,
+    meta: { batch: batchNumber, quantity, unitCost },
+  });
+
+  return res.status(201).json({
+    success: true,
+    message: 'ØªÙ…Øª Ø¥Ø¶Ø§ÙØ© Ø§Ù„ÙƒÙ…ÙŠØ© Ø¨Ù†Ø¬Ø§Ø­',
+    data: { stock: newStock, itemId: item._id },
   });
 });
 
@@ -442,4 +531,5 @@ export default {
   createItem,
   updateItem,
   deleteItem,
+  addStockToItem,
 };

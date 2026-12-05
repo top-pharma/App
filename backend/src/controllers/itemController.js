@@ -407,8 +407,7 @@ export const deleteItem = asyncHandler(async (req, res) => {
   });
   if (stockCount > 0) {
     throw new AppError(
-      `Ù„Ø§ ÙŠÙ…ÙƒÙ† ØªØ¹Ø·ÙŠÙ„ Ø§Ù„ØµÙ†Ù â€” ÙŠÙˆØ¬Ø¯ Ø±ØµÙŠØ¯ ÙÙŠ ${stockCount} Ø¯ÙØ¹Ø©.`,
-      409,
+    `لا يمكن تعطيل الصنف — يوجد رصيد في ${stockCount} دفعة.`,
       'ITEM_HAS_STOCK'
     );
   }
@@ -524,12 +523,113 @@ export const addStockToItem = asyncHandler(async (req, res) => {
   });
 });
 
+// ✅ حذف صنف نهائياً (Hard Delete) مع ضوابط أمان
+export const deleteItemPermanently = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+  const item = await Item.findById(id);
+
+  if (!item) {
+    return res.status(404).json({ success: false, message: 'الصنف غير موجود.' });
+  }
+
+  // 1) التحقق من الدفعات التي بها رصيد فعلي (> 0)
+  const activeStockCount = await Stock.countDocuments({
+    item: item._id,
+    quantity: { $gt: 0 },
+  });
+
+  if (activeStockCount > 0) {
+    return res.status(400).json({
+      success: false,
+      message: `لا يمكن حذف الصنف "${item.tradeName}" نهائياً لأنه مرتبط بـ ${activeStockCount} دفعة بها رصيد في المخزون. يجب تصفية هذه الدفعات أولاً.`,
+    });
+  }
+
+  // 2) حذف الدفعات الفارغة (اليتيمة) تلقائياً
+  const deleteResult = await Stock.deleteMany({
+    item: item._id,
+    quantity: { $lte: 0 },
+  });
+
+  // 3) حذف الصنف نفسه
+  await Item.findByIdAndDelete(id);
+
+  // 4) تسجيل في سجل التدقيق (اختياري، إذا كان AuditLog مستخدماً)
+  try {
+    await AuditLog.create({
+      action: 'ITEM_DELETE_PERMANENT',
+      userId: req.user._id,
+      details: {
+        itemId: id,
+        tradeName: item.tradeName,
+        deletedStocksCount: deleteResult.deletedCount,
+      },
+    });
+  } catch (e) {
+    console.error('Failed to log audit:', e);
+  }
+
+  res.status(200).json({
+    success: true,
+    message: `تم حذف الصنف "${item.tradeName}" نهائياً، وتم تنظيف ${deleteResult.deletedCount} دفعة فارغة.`,
+  });
+});
+
+// ============================================================
+// ✅ v25.3: Lookup Items — قائمة مبسّطة للفلاتر
+// ============================================================
+
+/**
+ * GET /api/items/lookup
+ * قائمة مبسّطة بالأصناف (id + tradeName + scientificName + barcode).
+ * للفلاتر والقوائم المنسدلة — بدون pagination.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export const lookupItems = asyncHandler(async (req, res) => {
+  const { search, isActive, limit = 1000 } = req.validatedQuery || req.query;
+
+  const filter = {};
+  if (typeof isActive === 'boolean') filter.isActive = isActive;
+
+  if (search) {
+    const rx = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.$or = [
+      { tradeName: rx },
+      { scientificName: rx },
+      { barcode: rx },
+    ];
+  }
+
+  const items = await Item.find(filter)
+    .select('_id tradeName scientificName barcode isActive')
+    .sort({ tradeName: 1 })
+    .limit(Number(limit))
+    .lean();
+
+  return res.status(200).json({
+    success: true,
+    data: {
+      items: items.map((it) => ({
+        id: it._id,
+        tradeName: it.tradeName,
+        scientificName: it.scientificName,
+        barcode: it.barcode || '',
+        isActive: Boolean(it.isActive),
+      })),
+      total: items.length,
+    },
+  });
+});
+
 export default {
   listItems,
+  lookupItems,
   getItem,
   getItemByBarcode,
   createItem,
   updateItem,
   deleteItem,
+  deleteItemPermanently,
   addStockToItem,
 };

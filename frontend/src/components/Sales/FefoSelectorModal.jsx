@@ -231,7 +231,22 @@ function FefoSelectorModal({ isOpen, onClose, onSelect, item, warehouseId, initi
     }
     return { status: 'OK', limits };
   }, [batches, mode, selectedBatch, fefoPreview, unitPriceNum, canOverridePrice]);
-
+useEffect(() => {
+  console.log('🔍 FEFO Debug:', {
+    isAdmin,
+    isAccountant,
+    canOverridePrice,
+    batchesCount: batches.length,
+    firstBatchPriceLimits: batches[0]?.priceLimits,
+    unitPriceNum,
+    quantityNum,
+    priceCheckStatus: priceCheck.status,
+    priceCheckReason: priceCheck.reason,
+    priceCheckLimits: priceCheck.limits,
+    fefoPreviewCount: fefoPreview.length,
+    refBatch: fefoPreview[0]?.batch || batches[0]?.batch,
+  });
+}, [batches, priceCheck, unitPriceNum, canOverridePrice, isAdmin, isAccountant, fefoPreview, quantityNum]);
   /* ─── عند تغيير الوحدة → تحديث السعر ─── */
   useEffect(() => {
     if (!selectedUnitInfo) return;

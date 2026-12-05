@@ -13,6 +13,7 @@ import {
   createSupplier,
   updateSupplier,
   deleteSupplier,
+  deleteSupplierPermanently,
 } from '../controllers/supplierController.js';
 import { requireAuth } from '../middlewares/authMiddleware.js';
 import { requirePermissions } from '../middlewares/rbacMiddleware.js';
@@ -93,6 +94,13 @@ router.patch(
     description: 'تعديل مورّد',
   }),
   updateSupplier
+);
+
+router.delete(
+  '/:id/permanent',
+  requirePermissions('suppliers.delete'),
+  validateParams(supplierIdParamsSchema),
+  deleteSupplierPermanently
 );
 
 // ────────────────────────────────────────────────────────────

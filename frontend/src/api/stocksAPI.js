@@ -74,6 +74,16 @@ export async function selectFEFO(payload) {
   return data.data;
 }
 
+export async function deleteStockPermanent(id) {
+  const { data } = await axiosInstance.delete(`/stocks/${id}/permanent`);
+  return data;
+}
+
+export const deleteEmptyStocksForItem = async (itemId) => {
+  const { data } = await api.delete(`/stocks/item/${itemId}/empty`);
+  return data;
+};
+
 export default {
   listStocks,
   getStock,
@@ -84,5 +94,7 @@ export default {
   createStock,
   updateStock,
   deleteStock,
+  deleteStockPermanent,
+  deleteEmptyStocksForItem,
   selectFEFO,
 };

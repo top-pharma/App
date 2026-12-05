@@ -120,38 +120,47 @@ export const getSupplier = asyncHandler(async (req, res) => {
 
 /**
  * GET /api/suppliers/:id/receipts
- * سجل الاستلامات من المورّد.
- *
- * ⚠️ Phase 2: سيُستبدل بـ PurchaseReceipt.find({ supplier: id }).
- * حالياً نتحقق من وجود المورّد ثم نُعيد قائمة فارغة.
- *
- * @type {import('express').RequestHandler}
+ * سجل الاستلامات من المورّد (الفعلي — Phase 2).
  */
 export const getSupplierReceipts = asyncHandler(async (req, res) => {
-  const supplier = await Supplier.findById(req.params.id).select('_id');
+  const { id } = req.params;
+  const { page = 1, limit = 20, status, itemId } = req.validatedQuery || req.query;
+
+  const supplier = await Supplier.findById(id).select('_id');
   if (!supplier) {
     throw new AppError('المورّد غير موجود.', 404, 'SUPPLIER_NOT_FOUND');
   }
 
-  // TODO: Phase 2 — سيُستبدل بالاستعلام الفعلي:
-  // const receipts = await PurchaseReceipt.find({ supplier: supplier._id })
-  //   .sort({ receiptDate: -1 }).skip(...).limit(...);
-  // للتحقق الإحصائي: عدد إيصالات الاستلام الحالية
-  const total = await PurchaseReceipt.countDocuments({ supplier: supplier._id });
+  // ✅ بناء الفلتر
+  const filter = { supplier: supplier._id };
+  if (status) filter.status = status;
+  if (itemId) filter['items.item'] = itemId;
+
+  const skip = (Number(page) - 1) * Number(limit);
+
+  // ✅ جلب الإيصالات الفعلية + العدد
+  const [receipts, total] = await Promise.all([
+    PurchaseReceipt.find(filter)
+      .populate('warehouse', 'name code')
+      .sort({ receiptDate: -1, createdAt: -1 })
+      .skip(skip)
+      .limit(Number(limit))
+      .lean(),
+    PurchaseReceipt.countDocuments(filter),
+  ]);
 
   return res.status(200).json({
     success: true,
     data: {
-      items: [],
+      items: receipts,
       pagination: {
-        page: 1,
-        limit: 20,
+        page: Number(page),
+        limit: Number(limit),
         total,
-        totalPages: Math.ceil(total / 20),
-        hasNext: false,
-        hasPrev: false,
+        totalPages: Math.ceil(total / Number(limit)),
+        hasNext: skip + receipts.length < total,
+        hasPrev: Number(page) > 1,
       },
-      note: 'سجل الاستلامات الكامل متاح في المرحلة 2.',
     },
   });
 });
@@ -353,6 +362,68 @@ export const deleteSupplier = asyncHandler(async (req, res) => {
 // تصدير موحّد
 // ============================================================
 
+// ✅ حذف مورد نهائياً (Hard Delete)
+// ============================================================
+// 5) الحذف النهائي (Hard Delete) — ✅ v25.2
+// ============================================================
+
+/**
+ * DELETE /api/suppliers/:id/permanent
+ * حذف نهائي — فقط إذا لم تكن هناك استلامات.
+ *
+ * @type {import('express').RequestHandler}
+ */
+export const deleteSupplierPermanently = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+
+  const supplier = await Supplier.findById(id);
+
+  if (!supplier) {
+    throw new AppError('المورّد غير موجود.', 404, 'SUPPLIER_NOT_FOUND');
+  }
+
+  // فحص الاستلامات — بما فيها الملغاة (السلامة المرجعية)
+  const receiptCount = await PurchaseReceipt.countDocuments({ supplier: supplier._id });
+  if (receiptCount > 0) {
+    throw new AppError(
+      `لا يمكن حذف المورّد "${supplier.name}" نهائياً — يوجد ${receiptCount} إيصال استلام مرتبط به.`,
+      409,
+      'SUPPLIER_HAS_RECEIPTS'
+    );
+  }
+
+  // فحص الرصيد — لا نحذف مورّداً له رصيد
+  if (Math.abs(supplier.currentBalance || 0) > 0.01) {
+    throw new AppError(
+      `لا يمكن حذف المورّد "${supplier.name}" نهائياً — الرصيد (${supplier.currentBalance}) غير صفري.`,
+      409,
+      'SUPPLIER_HAS_BALANCE'
+    );
+  }
+
+  // حفظ نسخة للـ audit قبل الحذف
+  const deletedSnapshot = buildSupplierPayload(supplier);
+
+  await Supplier.findByIdAndDelete(id);
+
+  await logAuditEvent({
+    req,
+    action: AUDIT_ACTIONS.DELETE,
+    resource: 'Supplier',
+    resourceId: id,
+    description: `حذف نهائي لمورّد: ${supplier.name} (${supplier.code})`,
+    success: true,
+    meta: {
+      deleted: deletedSnapshot,
+    },
+  });
+
+  return res.status(200).json({
+    success: true,
+    data: { message: 'تم حذف المورّد نهائياً.' },
+  });
+});
+
 export default {
   listSuppliers,
   getSupplier,
@@ -360,4 +431,5 @@ export default {
   createSupplier,
   updateSupplier,
   deleteSupplier,
+    deleteSupplierPermanently, 
 };

@@ -52,6 +52,11 @@ export async function deleteSupplier(id) {
   return data.data;
 }
 
+export async function deleteSupplierPermanent(id) {
+  const { data } = await axiosInstance.delete(`/suppliers/${id}/permanent`);
+  return data.data;
+}
+
 export default {
   listSuppliers,
   getSupplier,
@@ -59,4 +64,5 @@ export default {
   createSupplier,
   updateSupplier,
   deleteSupplier,
+  deleteSupplierPermanent,
 };

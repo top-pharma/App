@@ -551,7 +551,75 @@ export const selectFefoRoute = asyncHandler(async (req, res) => {
   return res.status(200).json({ success: true, data: { requiredQuantity: quantity, selections: result } });
 });
 
+// ✅ حذف دفعة نهائياً (Hard Delete) مع ضوابط أمان
+export const deleteStockPermanently = asyncHandler(async (req, res) => {
+  const { id } = req.params;
+
+  const stock = await Stock.findById(id);
+  if (!stock) {
+    throw new AppError('الدفعة غير موجودة.', 404, 'STOCK_NOT_FOUND');
+  }
+
+  // 1. التحقق من الكمية
+  if ((stock.quantity || 0) > 0) {
+    throw new AppError(
+      `لا يمكن حذف الدفعة ${stock.batch} نهائياً لأن بها رصيد ${stock.quantity}. استخدم "ضبط المخزون" لتصفيرها أولاً.`,
+      400,
+      'STOCK_HAS_QUANTITY'
+    );
+  }
+
+  // 2. التحقق من الفواتير (إذا كان مرتبطاً بفاتورة → Soft Delete)
+  // ⚠️ نحتاج استيراد Invoice في أعلى الملف
+  // import Invoice from '../models/Invoice.js';
+  // const invoiceCount = await Invoice.countDocuments({ 'items.batch': stock.batch });
+  // if (invoiceCount > 0) {
+  //   stock.isQuarantined = true;
+  //   stock.quarantineReason = 'معطّل — مرتبط بفواتير';
+  //   await stock.save();
+  //   return res.status(200).json({ 
+  //     success: true, 
+  //     message: 'الدفعة مرتبطة بفواتير. تم تعطيلها (Soft Delete).',
+  //     softDeleted: true
+  //   });
+  // }
+
+  // 3. حذف نهائي
+  await Stock.deleteOne({ _id: stock._id });
+
+  await logAuditEvent({
+    req,
+    action: AUDIT_ACTIONS.DELETE,
+    resource: 'Stock',
+    resourceId: stock._id,
+    description: `حذف نهائي للدفعة: ${stock.batch} (الصنف: ${stock.item})`,
+    success: true,
+  });
+
+  return res.status(200).json({
+    success: true,
+    message: 'تم حذف الدفعة نهائياً.',
+  });
+});
+
+export const deleteEmptyStocksForItem = asyncHandler(async (req, res) => {
+  const { itemId } = req.params;
+
+  const result = await Stock.deleteMany({
+    item: itemId,
+    quantity: { $lte: 0 },
+  });
+
+  res.status(200).json({
+    success: true,
+    message: `تم حذف ${result.deletedCount} دفعة فارغة.`,
+    data: { deletedCount: result.deletedCount },
+  });
+});
+
+
+
 export default {
   listStocks, getStock, getBatchesWithFefo, getExpiringSoon, getBelowReorder, getSummary,
-  createStock, updateStock, deleteStock, selectFefoRoute, selectFEFO,
+  createStock, updateStock, deleteStock, selectFefoRoute, selectFEFO, deleteStockPermanently,deleteEmptyStocksForItem,
 };

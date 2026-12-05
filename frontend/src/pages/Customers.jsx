@@ -14,10 +14,11 @@ import {
   Power,
   Search,
   ShoppingBag,
+  Eye,
   Trash2,
   User,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 
 import CustomerForm from '../components/Inventory/CustomerForm.jsx';
 import Button from '../components/UI/Button.jsx';
@@ -38,7 +39,8 @@ import { formatCurrency, formatDate } from '../utils/formatters.js';
 // ═══════════════════════════════════════════════
 function CustomersPage() {
   const toast = useToast();
-  const { isAdmin, isSalesRep  } = useAuth();
+  const { isAdmin, isSalesRep } = useAuth();
+    const navigate = useNavigate(); // ✅ أضف هذا السطر هنا
   const {
     customers,
     pagination,
@@ -172,7 +174,7 @@ function CustomersPage() {
     }
   };
 
-    // ═══════════════════════════════════════════════
+  // ═══════════════════════════════════════════════
   // إعادة تفعيل صيدلية معطّلة
   // ═══════════════════════════════════════════════
   const handleReactivate = async (customer) => {
@@ -244,9 +246,8 @@ function CustomersPage() {
       render: (row) => (
         <div className="text-left" dir="ltr">
           <p
-            className={`text-sm numeric font-medium ${
-              row.currentBalance > 0 ? 'text-danger-600' : 'text-neutral-700'
-            }`}
+            className={`text-sm numeric font-medium ${row.currentBalance > 0 ? 'text-danger-600' : 'text-neutral-700'
+              }`}
           >
             {formatCurrency(row.currentBalance)}
           </p>
@@ -264,17 +265,16 @@ function CustomersPage() {
       align: 'center',
       render: (row) => (
         <span
-          className={`inline-block text-xs font-medium px-2 py-1 rounded-full ${
-            row.isActive
-              ? 'bg-success-50 text-success-700'
-              : 'bg-neutral-100 text-neutral-500'
-          }`}
+          className={`inline-block text-xs font-medium px-2 py-1 rounded-full ${row.isActive
+            ? 'bg-success-50 text-success-700'
+            : 'bg-neutral-100 text-neutral-500'
+            }`}
         >
           {row.isActive ? 'نشطة' : 'معطّلة'}
         </span>
       ),
     },
-        {
+    {
       key: 'actions',
       label: 'إجراءات',
       align: 'center',
@@ -287,6 +287,22 @@ function CustomersPage() {
 
         return (
           <div className="flex items-center justify-center gap-1">
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Eye}
+              onClick={() => {
+                const rowId = row.id || row._id;
+                if (!rowId) {
+                  toast.error('معرّف الصيدلية مفقود. أعد تحميل الصفحة.');
+                  return;
+                }
+                navigate(`/inventory/customers/${rowId}`);
+              }}
+              title="عرض التفاصيل"
+            >
+              {''}
+            </Button>
             <Button
               variant="ghost"
               size="sm"
@@ -377,7 +393,7 @@ function CustomersPage() {
           </div>
         </div>
 
-                {!isSalesRep && (
+        {!isSalesRep && (
           <Button icon={Plus} onClick={openCreateForm}>
             صيدلية جديدة
           </Button>

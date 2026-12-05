@@ -11,6 +11,11 @@ export async function listItems(params = {}) {
   return normalizeListWithId(data);
 }
 
+export async function lookupItems(params = {}) {
+  const { data } = await axiosInstance.get('/items/lookup', { params });
+  return data.data; // { items: [...], total }
+}
+
 export async function getItem(id) {
   const { data } = await axiosInstance.get(`/items/${id}`);
   return withId(data.data);
@@ -43,12 +48,20 @@ export async function addStockToItem(id, payload) {
   return data;
 }
 
+export async function deleteItemPermanent(id) {
+  const { data } = await axiosInstance.delete(`/items/${id}/permanent`);
+  return data;
+}
+
+
 export default {
   listItems,
+  lookupItems, 
   getItem,
   getItemByBarcode,
   createItem,
   updateItem,
   deleteItem,
+  deleteItemPermanent,
   addStockToItem,
 };

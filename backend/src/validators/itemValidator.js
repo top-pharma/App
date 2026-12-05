@@ -108,12 +108,12 @@ export const updateItemSchema = createItemSchema
   });
 
 // ============================================================
-// 3) القائمة
+// 3) القائمة (List) — ✅ v25.3: رفع سقف limit إلى 1000
 // ============================================================
 
 export const listItemsQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
-  limit: z.coerce.number().int().positive().max(100).default(20),
+  limit: z.coerce.number().int().positive().max(1000).default(20), // ✅ 100 → 1000
   search: z.string().trim().max(100).optional(),
   category: z.string().trim().max(50).optional(),
   isActive: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
@@ -122,6 +122,18 @@ export const listItemsQuerySchema = z.object({
     .enum(['createdAt', 'tradeName', 'scientificName', 'reorderLevel'])
     .default('createdAt'),
   sortOrder: z.enum(['asc', 'desc']).default('desc'),
+});
+
+// ============================================================
+// ✅ v25.3: Lookup — قائمة مبسّطة للأصناف (للفلاتر)
+// - يُرجع id + tradeName + scientificName + barcode فقط
+// - بدون pagination (limit داخلي كبير)
+// ============================================================
+
+export const lookupItemsQuerySchema = z.object({
+  search: z.string().trim().max(100).optional(),
+  isActive: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+  limit: z.coerce.number().int().positive().max(2000).default(1000),
 });
 
 // ============================================================

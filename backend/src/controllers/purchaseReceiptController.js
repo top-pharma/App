@@ -29,7 +29,7 @@ import Supplier from '../models/Supplier.js';
 import cashService from '../services/cashService.js';
 import accountingService from '../services/accountingService.js';
 import { returnStock } from '../services/stockService.js';
-import Settings from '../models/Settings.js';  
+import Settings from '../models/Settings.js';
 import { AppError } from '../middlewares/errorMiddleware.js';
 import { logAuditEvent } from '../middlewares/auditLogMiddleware.js';
 import { AUDIT_ACTIONS } from '../utils/constants.js';
@@ -149,6 +149,7 @@ export const listPurchaseReceipts = async (req, res, next) => {
       search,
       sortBy = 'receiptDate',
       sortOrder = 'desc',
+      itemId,
     } = req.query;
 
     const filter = {};
@@ -156,7 +157,9 @@ export const listPurchaseReceipts = async (req, res, next) => {
     if (supplierId || supplierQuery) filter.supplier = supplierId || supplierQuery;   // ✅ Model: supplier
     if (warehouse) filter.warehouse = warehouse;
     if (paymentType) filter.paymentType = paymentType;
-
+    if (itemId) {
+      filter['items.item'] = itemId;
+    }
     const fromDate = from || dateFrom;
     const toDate = to || dateTo;
     if (fromDate || toDate) {
@@ -219,7 +222,7 @@ export const getPurchaseReceipt = async (req, res, next) => {
       .populate('items.item', 'tradeName scientificName units barcode')
       .populate('createdBy', 'fullName')
       .populate('receivedBy', 'fullName');
-      // ⚠️ confirmedBy / cancelledBy غير موجودين — لا populate
+    // ⚠️ confirmedBy / cancelledBy غير موجودين — لا populate
 
     if (!receipt) {
       throw new AppError('الإيصال غير موجود', 404, 'RECEIPT_NOT_FOUND');
@@ -500,7 +503,7 @@ export const confirmPurchaseReceipt = async (req, res, next) => {
       throw new AppError('الحساب البنكي مطلوب للدفع البنكي', 400, 'MISSING_BANK_ACCOUNT');
     }
 
-        // ─── 1) ✅ #4: إضافة Stock (qty + bonus) ───
+    // ─── 1) ✅ #4: إضافة Stock (qty + bonus) ───
     try {
       const settings = await Settings.getSettings();
       const bonusAffectsCost = Boolean(settings.sales?.bonusAffectsUnitCost);
@@ -638,7 +641,7 @@ export const confirmPurchaseReceipt = async (req, res, next) => {
     receipt.remainingAmount = remainingAmount;
     await receipt.save();
 
-        await logAuditEvent({
+    await logAuditEvent({
       req,
       action: AUDIT_ACTIONS.UPDATE,
       resource: 'PurchaseReceipt',

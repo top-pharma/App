@@ -3,13 +3,12 @@
  * @description
  * تعريف مسارات التطبيق — Phase 4 + Phase 5 + AuditLogs.
  *
- * ✅ v11.0 (2026-11-21):
- * - إضافة SalesRepDetailPage + route /sales-reps/:id
- *   (نظام مناديب مبسّط — صفحة واحدة لكل مندوب بدل 6 tabs).
+ * ✅ v11.2 (2026-12-05):
+ * - إعادة تسجيل route /inventory/customers/:id (CustomerDetailPage)
+ *   الذي كان مفقوداً في نسخة v11.1.
  *
- * ⚠️ إصلاح 2026-11-12:
- * - F1: إضافة `AuditLogsPage` (lazy import).
- * - F2: إضافة route `/audit-logs` — بصلاحية `audit.view`.
+ * ✅ v11.1 (2026-12-04):
+ * - إضافة SupplierDetailPage + route /inventory/suppliers/:id.
  */
 
 import { lazy, Suspense } from 'react';
@@ -42,18 +41,21 @@ const Warehouses = lazy(() => import('../pages/Warehouses.jsx'));
 const Items = lazy(() => import('../pages/Items.jsx'));
 const ItemDetailPage = lazy(() => import('../pages/Items/ItemDetailPage.jsx'));
 const Suppliers = lazy(() => import('../pages/Suppliers.jsx'));
+const SupplierDetailPage = lazy(() => import('../pages/Suppliers/SupplierDetailPage.jsx'));
 const Customers = lazy(() => import('../pages/Customers.jsx'));
+const CustomerDetailPage = lazy(() => import('../pages/Customers/CustomerDetailPage.jsx')); // ✅ v11.2
 const Stock = lazy(() => import('../pages/Stock.jsx'));
 const StocktakePage = lazy(() => import('../pages/StocktakePage.jsx'));
 const StockAdjustmentsPage = lazy(() => import('../pages/StockAdjustments.jsx'));
 const StockAdjustmentDetail = lazy(() => import('../pages/StockAdjustmentDetail.jsx'));
+
 // ═══════════════════════════════════════════════════════════
 // 4. Phase 2 — Sales
 // ═══════════════════════════════════════════════════════════
 const Sales = lazy(() => import('../pages/Sales.jsx'));
 const Invoices = lazy(() => import('../pages/Invoices.jsx'));
 const InvoiceDetail = lazy(() => import('../pages/InvoiceDetail.jsx'));
-const InstallmentsDuePage = lazy(() => import('../pages/InstallmentsDuePage.jsx')); 
+const InstallmentsDuePage = lazy(() => import('../pages/InstallmentsDuePage.jsx'));
 const CustomerReturns = lazy(() => import('../pages/CustomerReturns.jsx'));
 const PurchaseReceipts = lazy(() => import('../pages/PurchaseReceipts.jsx'));
 const SupplierReturns = lazy(() => import('../pages/SupplierReturns.jsx'));
@@ -76,7 +78,6 @@ const SalesReportsPage = lazy(() => import('../pages/SalesReportsPage.jsx'));
 const CustomerReportsPage = lazy(() => import('../pages/CustomerReportsPage.jsx'));
 const SupplierReportsPage = lazy(() => import('../pages/SupplierReportsPage.jsx'));
 const InventoryReportsPage = lazy(() => import('../pages/InventoryReportsPage.jsx'));
-// ✅ #1 + #5: تقارير جديدة
 const PriceListReportPage = lazy(() => import('../pages/PriceListReportPage.jsx'));
 const ItemMovementReportPage = lazy(() => import('../pages/ItemMovementReportPage.jsx'));
 const ItemMovementIndexPage = lazy(() => import('../pages/ItemMovementIndexPage.jsx'));
@@ -86,7 +87,7 @@ const SalesRepTransactionsPage = lazy(() => import('../pages/SalesRepTransaction
 // ✅ v11.0 — Sales Reps (نظام مبسّط)
 // ═══════════════════════════════════════════════════════════
 const SalesRepsPage = lazy(() => import('../pages/SalesRepsPage.jsx'));
-const SalesRepDetailPage = lazy(() => import('../pages/SalesRepDetailPage.jsx'));   // ← جديد
+const SalesRepDetailPage = lazy(() => import('../pages/SalesRepDetailPage.jsx'));
 
 // ═══════════════════════════════════════════════════════════
 // 7. Phase 5 — Notifications + Backup
@@ -166,9 +167,11 @@ function AppRoutes() {
           <Route path="inventory/categories" element={<Categories />} />
           <Route path="inventory/warehouses" element={<Warehouses />} />
           <Route path="inventory/items" element={<Items />} />
-          <Route path="inventory/items/:id" element={<ItemDetailPage />} /> 
+          <Route path="inventory/items/:id" element={<ItemDetailPage />} />
           <Route path="inventory/suppliers" element={<Suppliers />} />
+          <Route path="inventory/suppliers/:id" element={<SupplierDetailPage />} />
           <Route path="inventory/customers" element={<Customers />} />
+          <Route path="inventory/customers/:id" element={<CustomerDetailPage />} /> {/* ✅ v11.2 — مُستعاد */}
           <Route path="inventory/stock" element={<Stock />} />
           <Route path="inventory/stocktake" element={<StocktakePage />} />
           <Route path="inventory/stock-adjustments" element={<StockAdjustmentsPage />} />
@@ -178,7 +181,7 @@ function AppRoutes() {
           <Route path="sales" element={<Sales />} />
           <Route path="sales/invoices" element={<Invoices />} />
           <Route path="sales/invoices/:id" element={<InvoiceDetail />} />
-         <Route path="installments/due" element={<InstallmentsDuePage />} />
+          <Route path="installments/due" element={<InstallmentsDuePage />} />
           <Route path="sales/customer-returns" element={<CustomerReturns />} />
           <Route path="sales/purchase-receipts" element={<PurchaseReceipts />} />
           <Route path="sales/supplier-returns" element={<SupplierReturns />} />
@@ -186,7 +189,7 @@ function AppRoutes() {
 
           {/* ✅ v11.0 — Sales Reps (نظام مبسّط) */}
           <Route path="sales-reps" element={<SalesRepsPage />} />
-          <Route path="sales-reps/:id" element={<SalesRepDetailPage />} />   {/* ← جديد */}
+          <Route path="sales-reps/:id" element={<SalesRepDetailPage />} />
 
           {/* Phase 3 — Finance */}
           <Route path="finance" element={<FinancePage />} />
@@ -202,14 +205,10 @@ function AppRoutes() {
           <Route path="reports/customers" element={<CustomerReportsPage />} />
           <Route path="reports/suppliers" element={<SupplierReportsPage />} />
           <Route path="reports/inventory" element={<InventoryReportsPage />} />
-          {/* ✅ #1: قائمة الأسعار */}
           <Route path="reports/price-list" element={<PriceListReportPage />} />
-          {/* ✅ #5: حركة صنف */}
+          <Route path="reports/item-movement" element={<ItemMovementIndexPage />} />
           <Route path="reports/item-movement/:itemId" element={<ItemMovementReportPage />} />
-          {/* ✅ #5: حركة صنف — صفحة اختيار صنف */}
-<Route path="reports/item-movement" element={<ItemMovementIndexPage />} />
-{/* ✅ #5: حركة صنف — صفحة التقرير */}
-<Route path="reports/item-movement/:itemId" element={<ItemMovementReportPage />} />
+
           {/* Phase 5 — Notifications + Backup */}
           <Route path="notifications" element={<NotificationsPage />} />
           <Route path="backup" element={<BackupPage />} />

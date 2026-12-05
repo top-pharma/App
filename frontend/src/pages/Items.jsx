@@ -1,22 +1,15 @@
 /**
  * @file ItemsPage.jsx
  * @description صفحة إدارة الأصناف — قائمة + بحث + إنشاء + تعديل + تعطيل.
- *
- * ✅ v10.23 (2026-12-02):
- * - زر "عرض" → /inventory/items/:id (صفحة تفاصيل الصنف — بدون جدول دفعات).
- * - زر "الدفعات" (جديد) → /inventory/stock?item=<id> (الدفعات التفصيلية).
- * - الفصل: تفاصيل = بيانات، stock = دفعات.
- *
- * ✅ v10.20 (2026-11-21):
- * - إصلاح duplicate key 'tradeName'.
- * - دمج filterLowStock + filterAvailable.
- * - شارة "غير متاح" (#6).
+ * ✅ v10.25 (2026-12-04):
+ * - تحسين رسالة رفض التعطيل بسبب وجود رصيد.
+ * - إضافة Modal توضيحي مع روابط بديلة.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import {
   AlertTriangle, ArrowRight, Pencil, Plus, History, PackageCheck,
-  Search, Trash2, Eye, Layers,
+  Search, Trash2, Eye, Layers, Factory, X, ArrowLeft
 } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 
@@ -39,7 +32,7 @@ import { formatCurrency } from '../utils/formatters.js';
 function ItemsPage() {
   const toast = useToast();
   const { isAdmin } = useAuth();
-  const { categories } = useCategories();
+  const { categories, fetchCategories } = useCategories();
   const {
     items, pagination, loading, error,
     fetchItems, deleteItem, reactivateItem, resetError,
@@ -54,29 +47,54 @@ function ItemsPage() {
   const [page, setPage] = useState(PAGINATION.DEFAULT_PAGE);
   const [limit, setLimit] = useState(PAGINATION.DEFAULT_LIMIT);
 
+  // فلتر الشركة
+  const [filterByManufacturer, setFilterByManufacturer] = useState(false);
+  const [filterManufacturer, setFilterManufacturer] = useState('');
+  const [manufacturers, setManufacturers] = useState([]);
+
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingItem, setEditingItem] = useState(null);
 
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
+  // ✅ جديد: حالة Modal رفض التعطيل
+  const [stockWarningItem, setStockWarningItem] = useState(null);
+
   // ═══════════════════════════════════════════════
-  // 1. تحميل القائمة
+  // 1. جلب قائمة الشركات (من الأصناف الحالية)
   // ═══════════════════════════════════════════════
   useEffect(() => {
+    const unique = [...new Set(
+      items
+        .map((i) => i.manufacturer)
+        .filter(Boolean)
+    )].sort((a, b) => a.localeCompare(b, 'ar'));
+    setManufacturers(unique);
+  }, [items]);
+
+  // ═══════════════════════════════════════════════
+  // 2. تحميل القائمة
+  // ═══════════════════════════════════════════════
+  useEffect(() => {
+    if (categories.length === 0 && typeof fetchCategories === 'function') {
+      fetchCategories();
+    }
+
     const params = { page, limit };
     if (search) params.search = search;
     if (filterCategory) params.category = filterCategory;
     if (filterActive !== 'all') params.isActive = filterActive === 'active';
     if (filterAvailable) params.available = true;
     if (filterLowStock) params.lowStock = true;
+    if (filterByManufacturer && filterManufacturer) params.manufacturer = filterManufacturer;
 
     fetchItems(params);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [page, limit, search, filterCategory, filterActive, filterAvailable, filterLowStock]);
+  }, [page, limit, search, filterCategory, filterActive, filterAvailable, filterLowStock, filterByManufacturer, filterManufacturer]);
 
   // ═══════════════════════════════════════════════
-  // 2. فتح/إغلاق النموذج
+  // 3. فتح/إغلاق النموذج
   // ═══════════════════════════════════════════════
   const openCreateForm = () => {
     setEditingItem(null);
@@ -94,7 +112,7 @@ function ItemsPage() {
   };
 
   // ═══════════════════════════════════════════════
-  // 3. نجاح الحفظ
+  // 4. نجاح الحفظ
   // ═══════════════════════════════════════════════
   const handleFormSuccess = () => {
     const wasEditing = Boolean(editingItem);
@@ -103,7 +121,7 @@ function ItemsPage() {
   };
 
   // ═══════════════════════════════════════════════
-  // 4. تعطيل
+  // 5. تعطيل (مع تمييز خطأ الرصيد)
   // ═══════════════════════════════════════════════
   const handleDelete = async () => {
     if (!confirmDelete) return;
@@ -114,12 +132,18 @@ function ItemsPage() {
       toast.success('تم تعطيل الصنف.');
       setConfirmDelete(null);
     } else {
-      toast.error(result.error);
+      // ✅ إذا كان الخطأ هو وجود رصيد، افتح Modal مخصص
+      if (result.error && result.error.includes('يوجد رصيد')) {
+        setStockWarningItem(confirmDelete);
+        setConfirmDelete(null); // إغلاق ConfirmDialog
+      } else {
+        toast.error(result.error);
+      }
     }
   };
 
   // ═══════════════════════════════════════════════
-  // 5. إعادة تفعيل
+  // 6. إعادة تفعيل
   // ═══════════════════════════════════════════════
   const handleReactivate = async (item) => {
     const result = await reactivateItem(item.id);
@@ -131,16 +155,17 @@ function ItemsPage() {
   };
 
   // ═══════════════════════════════════════════════
-  // 6. خريطة التصنيفات
+  // 7. خريطة التصنيفات
   // ═══════════════════════════════════════════════
   const categoryLabels = Object.fromEntries(
     categories.map((c) => [c.name, c.label])
   );
 
   // ═══════════════════════════════════════════════
-  // 7. أعمدة الجدول
+  // 8. أعمدة الجدول
   // ═══════════════════════════════════════════════
   const columns = [
+    // ... (نفس الأعمدة السابقة، لا تغيير عليها)
     {
       key: 'tradeName',
       label: 'الصنف',
@@ -155,6 +180,11 @@ function ItemsPage() {
             )}
           </div>
           <p className="text-xs text-neutral-500">{row.scientificName}</p>
+          {row.manufacturer && (
+            <p className="text-[10px] text-neutral-400 flex items-center gap-1 mt-0.5">
+              <Factory size={10} /> {row.manufacturer}
+            </p>
+          )}
         </div>
       ),
     },
@@ -216,7 +246,6 @@ function ItemsPage() {
         const rowId = row.id || row._id;
         return (
           <div className="flex items-center justify-center gap-1">
-            {/* ✅ v10.23: عرض → صفحة تفاصيل الصنف (بيانات فقط، بدون دفعات) */}
             <Button
               variant="ghost"
               size="sm"
@@ -230,7 +259,6 @@ function ItemsPage() {
               {''}
             </Button>
 
-            {/* ✅ v10.23: الدفعات → stock مفلترة */}
             <Button
               variant="ghost"
               size="sm"
@@ -245,7 +273,6 @@ function ItemsPage() {
               {''}
             </Button>
 
-            {/* حركة الصنف */}
             <Button
               variant="ghost"
               size="sm"
@@ -263,12 +290,10 @@ function ItemsPage() {
               {''}
             </Button>
 
-            {/* تعديل */}
             <Button variant="ghost" size="sm" icon={Pencil} onClick={() => openEditForm(row)} title="تعديل">
               {''}
             </Button>
 
-            {/* تعطيل */}
             {isAdmin && row.isActive && (
               <Button
                 variant="ghost"
@@ -288,10 +313,11 @@ function ItemsPage() {
   ];
 
   // ═══════════════════════════════════════════════
-  // 8. Render
+  // 9. Render
   // ═══════════════════════════════════════════════
   return (
     <div className="space-y-6">
+      {/* ... (نفس الترويسة والفلاتر السابقة) */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3">
           <Link to="/inventory" className="p-2 rounded-md text-neutral-500 hover:bg-neutral-100 transition-colors" title="رجوع">
@@ -307,6 +333,7 @@ function ItemsPage() {
 
       <Card noPadding>
         <div className="p-4 space-y-3">
+          {/* ... (نفس الفلاتر السابقة) */}
           <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
             <div className="flex-1 min-w-[200px]">
               <div className="relative">
@@ -346,6 +373,39 @@ function ItemsPage() {
               </span>
             </label>
           </div>
+
+          <div className="flex items-center gap-3 flex-wrap">
+            <label className="flex items-center gap-2 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={filterByManufacturer}
+                onChange={(e) => {
+                  setFilterByManufacturer(e.target.checked);
+                  if (!e.target.checked) setFilterManufacturer('');
+                  setPage(1);
+                }}
+                className="w-4 h-4 rounded border-neutral-300 text-primary-600"
+              />
+              <span className="text-sm text-neutral-700 flex items-center gap-1.5">
+                <Factory size={14} className="text-primary-600" />
+                فلترة حسب الشركة الموردة
+              </span>
+            </label>
+
+            {filterByManufacturer && (
+              <select
+                value={filterManufacturer}
+                onChange={(e) => { setFilterManufacturer(e.target.value); setPage(1); }}
+                className="px-3 py-2 rounded-md border border-neutral-300 text-sm bg-white min-w-[200px]"
+              >
+                <option value="">كل الشركات</option>
+                {manufacturers.map((m) => (
+                  <option key={m} value={m}>{m}</option>
+                ))}
+              </select>
+            )}
+          </div>
+
           <label className="flex items-center gap-2 cursor-pointer w-fit">
             <input
               type="checkbox"
@@ -415,6 +475,52 @@ function ItemsPage() {
         confirmText="تعطيل"
         loading={deleting}
       />
+
+      {/* ✅ Modal جديد: رفض التعطيل بسبب وجود رصيد */}
+      <Modal
+        isOpen={Boolean(stockWarningItem)}
+        onClose={() => setStockWarningItem(null)}
+        title="لا يمكن تعطيل الصنف"
+        size="md"
+      >
+        <div className="space-y-4">
+          <div className="bg-warning-50 border border-warning-200 rounded-lg p-4 flex items-start gap-3">
+            <AlertTriangle className="text-warning-600 flex-shrink-0 mt-0.5" size={20} />
+            <div className="text-sm text-warning-800">
+              <p className="font-bold mb-1">هذا الصنف له رصيد في المخزون</p>
+              <p>
+                لا يمكن تعطيل الصنف <strong>"{stockWarningItem?.tradeName}"</strong> لأن هناك دفعات
+                بها رصيد. يجب بيع هذا الرصيد أو تحويله أولاً.
+              </p>
+            </div>
+          </div>
+
+          <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 text-sm text-neutral-700">
+            <p className="font-bold mb-2">ماذا يمكنك أن تفعل؟</p>
+            <ul className="list-disc list-inside space-y-1">
+              <li>عرض الدفعات لمعرفة الكميات المتبقية.</li>
+              <li>بيع الكميات أو تحويلها بين المخازن.</li>
+              <li>بعد تصفية الرصيد، يمكنك تعطيل الصنف.</li>
+            </ul>
+          </div>
+
+          <div className="flex justify-end gap-2 pt-4 border-t border-neutral-200">
+            <Button variant="ghost" onClick={() => setStockWarningItem(null)}>
+              إغلاق
+            </Button>
+            <Button
+              variant="primary"
+              icon={Layers}
+              onClick={() => {
+                setStockWarningItem(null);
+                navigate(`/inventory/stock?item=${stockWarningItem?.id || stockWarningItem?._id}`);
+              }}
+            >
+              عرض الدفعات
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   );
 }

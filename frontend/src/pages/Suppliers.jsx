@@ -1,7 +1,8 @@
 /**
  * @file SuppliersPage.jsx
  * @description
- * صفحة إدارة الموردين — قائمة + بحث + إنشاء + تعديل + تعطيل.
+ * صفحة إدارة الموردين — قائمة + بحث + إنشاء + تعديل + تعطيل + عرض.
+ * ✅ v10.20 (2026-12-04): إضافة زر "عرض" (ينقل إلى صفحة تفاصيل المورد).
  */
 
 import { useEffect, useState } from 'react';
@@ -11,6 +12,7 @@ import { z } from 'zod';
 import {
   ArrowRight,
   Building,
+  Eye,        // ✅ جديد: أيقونة العرض
   Mail,
   Pencil,
   Phone,
@@ -19,7 +21,7 @@ import {
   Trash2,
   Truck,
 } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom'; // ✅ useNavigate
 
 import Button from '../components/UI/Button.jsx';
 import Card from '../components/UI/Card.jsx';
@@ -94,6 +96,7 @@ const EMPTY_FORM = {
 function SuppliersPage() {
   const toast = useToast();
   const { isAdmin } = useAuth();
+  const navigate = useNavigate(); // ✅ للانتقال إلى صفحة التفاصيل
   const {
     suppliers,
     pagination,
@@ -195,7 +198,7 @@ function SuppliersPage() {
   };
 
   // ═══════════════════════════════════════════════
-  // 6. الحذف
+  // 6. الحذف (تعطيل)
   // ═══════════════════════════════════════════════
   const handleDelete = async () => {
     if (!confirmDelete) return;
@@ -212,7 +215,7 @@ function SuppliersPage() {
   };
 
   // ═══════════════════════════════════════════════
-  // 7. الأعمدة
+  // 7. الأعمدة (مع زر العرض الجديد)
   // ═══════════════════════════════════════════════
   const columns = [
     {
@@ -293,32 +296,52 @@ function SuppliersPage() {
       key: 'actions',
       label: 'إجراءات',
       align: 'center',
-      width: '120px',
-      render: (row) => (
-        <div className="flex items-center justify-center gap-1">
-          <Button
-            variant="ghost"
-            size="sm"
-            icon={Pencil}
-            onClick={() => openEditForm(row)}
-            title="تعديل"
-          >
-            {''}
-          </Button>
-          {isAdmin && row.isActive && (
+      width: '160px', // ✅ زيادة العرض لاستيعاب 3 أزرار
+      render: (row) => {
+        const rowId = row.id || row._id;
+        return (
+          <div className="flex items-center justify-center gap-1">
+            {/* ✅ زر عرض التفاصيل */}
             <Button
               variant="ghost"
               size="sm"
-              icon={Trash2}
-              onClick={() => setConfirmDelete(row)}
-              title="تعطيل"
-              className="text-danger-600 hover:bg-danger-50"
+              icon={Eye}
+              onClick={() => {
+                if (!rowId) { toast.error('معرّف المورد مفقود.'); return; }
+                navigate(`/inventory/suppliers/${rowId}`);
+              }}
+              title="عرض تفاصيل المورد"
             >
               {''}
             </Button>
-          )}
-        </div>
-      ),
+
+            {/* زر التعديل */}
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Pencil}
+              onClick={() => openEditForm(row)}
+              title="تعديل"
+            >
+              {''}
+            </Button>
+
+            {/* زر التعطيل */}
+            {isAdmin && row.isActive && (
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={Trash2}
+                onClick={() => setConfirmDelete(row)}
+                title="تعطيل"
+                className="text-danger-600 hover:bg-danger-50"
+              >
+                {''}
+              </Button>
+            )}
+          </div>
+        );
+      },
     },
   ];
 

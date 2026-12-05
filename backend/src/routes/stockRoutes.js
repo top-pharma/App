@@ -18,8 +18,10 @@ import {
   getSummary,
   createStock,
   updateStock,
-  deleteStock,
+  deleteStock, 
+  deleteStockPermanently,
   selectFefoRoute,
+  deleteEmptyStocksForItem,
 } from '../controllers/stockController.js';
 import { requireAuth } from '../middlewares/authMiddleware.js';
 import { requirePermissions } from '../middlewares/rbacMiddleware.js';
@@ -151,4 +153,11 @@ router.delete(
   deleteStock
 );
 
+router.delete('/:id/permanent', deleteStockPermanently);
+
+router.delete(
+  '/item/:itemId/empty',
+  requirePermissions('stock.delete'),
+  deleteEmptyStocksForItem,
+);
 export default router;

@@ -3,13 +3,9 @@
  * @description
  * مسارات الصيدليات (/api/customers).
  *
- * ملاحظة: sales_rep يرى صيدلياته فقط (عبر scopeSalesRepToOwnCustomers).
- *
- * ✅ v25.1 (2026-12-05):
- * - إضافة مسار DELETE /:id/permanent (حذف نهائي).
- *
- * ✅ v10.24 (2026-12-04):
- * - إضافة مسار /:id/returns (جلب مرتجعات الصيدلية).
+ * ✅ v10.25 (2026-12-05):
+ * - إضافة مسار /:id/returns (مرتجعات الصيدلية).
+ * - إضافة مسار /:id/permanent (حذف نهائي).
  */
 
 import express from 'express';
@@ -20,7 +16,7 @@ import {
   createCustomer,
   updateCustomer,
   deleteCustomer,
-  deleteCustomerPermanently, // ✅ v25.1
+  deleteCustomerPermanently,
   getCustomerInvoices,
   getCustomerReturns,
   getCustomerBalance,
@@ -49,9 +45,7 @@ const router = express.Router();
 
 router.use(requireAuth);
 
-// ────────────────────────────────────────────────────────────
 // GET /api/customers
-// ────────────────────────────────────────────────────────────
 router.get(
   '/',
   requirePermissions('customers.read'),
@@ -60,9 +54,7 @@ router.get(
   listCustomers
 );
 
-// ────────────────────────────────────────────────────────────
 // POST /api/customers
-// ────────────────────────────────────────────────────────────
 router.post(
   '/',
   requirePermissions('customers.create'),
@@ -75,9 +67,7 @@ router.post(
   createCustomer
 );
 
-// ────────────────────────────────────────────────────────────
 // GET /api/customers/:id
-// ────────────────────────────────────────────────────────────
 router.get(
   '/:id',
   requirePermissions('customers.read'),
@@ -86,9 +76,7 @@ router.get(
   getCustomer
 );
 
-// ────────────────────────────────────────────────────────────
 // GET /api/customers/:id/invoices
-// ────────────────────────────────────────────────────────────
 router.get(
   '/:id/invoices',
   requirePermissions('customers.read'),
@@ -97,9 +85,7 @@ router.get(
   getCustomerInvoices
 );
 
-// ────────────────────────────────────────────────────────────
-// GET /api/customers/:id/returns
-// ────────────────────────────────────────────────────────────
+// GET /api/customers/:id/returns (جديد)
 router.get(
   '/:id/returns',
   requirePermissions('customers.read'),
@@ -108,9 +94,7 @@ router.get(
   getCustomerReturns
 );
 
-// ────────────────────────────────────────────────────────────
 // GET /api/customers/:id/balance
-// ────────────────────────────────────────────────────────────
 router.get(
   '/:id/balance',
   requirePermissions('customers.read'),
@@ -119,9 +103,7 @@ router.get(
   getCustomerBalance
 );
 
-// ────────────────────────────────────────────────────────────
 // GET /api/customers/:id/statement
-// ────────────────────────────────────────────────────────────
 router.get(
   '/:id/statement',
   requirePermissions('customers.read'),
@@ -130,9 +112,7 @@ router.get(
   getCustomerStatement
 );
 
-// ────────────────────────────────────────────────────────────
 // PATCH /api/customers/:id
-// ────────────────────────────────────────────────────────────
 router.patch(
   '/:id',
   requirePermissions('customers.update'),
@@ -146,25 +126,7 @@ router.patch(
   updateCustomer
 );
 
-// ────────────────────────────────────────────────────────────
-// ⚠️ DELETE /api/customers/:id/permanent
-// يجب أن يكون قبل /:id (Express يطابق بالترتيب)
-// ────────────────────────────────────────────────────────────
-router.delete(
-  '/:id/permanent',
-  requirePermissions('customers.delete'),
-  validateParams(customerIdParamsSchema),
-  auditAction({
-    action: AUDIT_ACTIONS.DELETE,
-    resource: 'Customer',
-    description: 'حذف نهائي لصيدلية',
-  }),
-  deleteCustomerPermanently
-);
-
-// ────────────────────────────────────────────────────────────
-// DELETE /api/customers/:id (Soft Delete)
-// ────────────────────────────────────────────────────────────
+// DELETE /api/customers/:id
 router.delete(
   '/:id',
   requirePermissions('customers.delete'),
@@ -175,6 +137,14 @@ router.delete(
     description: 'تعطيل صيدلية',
   }),
   deleteCustomer
+);
+
+// DELETE /api/customers/:id/permanent (جديد)
+router.delete(
+  '/:id/permanent',
+  requirePermissions('customers.delete'),
+  validateParams(customerIdParamsSchema),
+  deleteCustomerPermanently
 );
 
 export default router;

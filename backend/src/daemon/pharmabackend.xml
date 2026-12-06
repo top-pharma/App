@@ -1,0 +1,52 @@
+<service>
+	<id>pharmabackend.exe</id>
+	<name>PharmaBackend</name>
+	<description>Top Pharma Backend Service</description>
+	<executable>C:\Program Files\nodejs\node.exe</executable>
+	<argument>--max-old-space-size=1024</argument>
+	<argument>E:\Work\Top-Pharma 0.2\backend\node_modules\node-windows\lib\wrapper.js</argument>
+	<argument>--file</argument>
+	<argument>E:\Work\Top-Pharma 0.2\backend\src\server.js</argument>
+	<argument>--scriptoptions=</argument>
+	<argument>--log</argument>
+	<argument>PharmaBackend wrapper</argument>
+	<argument>--grow</argument>
+	<argument>0.25</argument>
+	<argument>--wait</argument>
+	<argument>1</argument>
+	<argument>--maxrestarts</argument>
+	<argument>3</argument>
+	<argument>--abortonerror</argument>
+	<argument>n</argument>
+	<argument>--stopparentfirst</argument>
+	<argument>undefined</argument>
+	<logmode>rotate</logmode>
+	<logpath>C:\ProgramData\PharmaBackend\logs</logpath>
+	<stoptimeout>30sec</stoptimeout>
+	<env name="NODE_ENV" value="production"/>
+	<env name="PORT" value="5000"/>
+	<env name="API_PREFIX" value="/api"/>
+	<env name="MONGODB_URI" value="mongodb://localhost:27017/Top-Pharma"/>
+	<env name="JWT_ACCESS_SECRET" value="4Ftgjv3DmJ9YJMEc7lKbISvNTtx7ttMe9FrooglBtw0p7n1CJXSHUEyour7husFj"/>
+	<env name="JWT_REFRESH_SECRET" value="lmb3yGRJ8fiigYEcfKC4nTlLQ04Bc8Su2LaWZx6UzWtsPxlySJjpUjG7oFrlcsWc"/>
+	<env name="JWT_ACCESS_EXPIRES_IN" value="8h"/>
+	<env name="JWT_REFRESH_EXPIRES_IN" value="30d"/>
+	<env name="BCRYPT_ROUNDS" value="12"/>
+	<env name="CORS_ORIGIN" value="http://localhost,http://192.168.0.100,http://localhost:5173,http://192.168.0.100:5173"/>
+	<env name="RATE_LIMIT_WINDOW_MS" value="900000"/>
+	<env name="RATE_LIMIT_MAX_REQUESTS" value="100"/>
+	<env name="EMAIL_HOST" value="smtp.ethereal.email"/>
+	<env name="EMAIL_PORT" value="587"/>
+	<env name="EMAIL_SECURE" value="false"/>
+	<env name="EMAIL_FROM" value="&quot;Pharma System &lt;noreply@pharma-system.local&gt;&quot;"/>
+	<env name="FRONTEND_URL" value="http://192.168.0.100"/>
+	<env name="SESSION_IDLE_TIMEOUT_MINUTES" value="30"/>
+	<env name="AUDIT_LOG_TTL_DAYS" value="365"/>
+	<env name="BACKUP_DIR" value="E:\Work\Top-Pharma 0.2\backups\daily"/>
+	<serviceaccount>
+		<domain>ANDALUS</domain>
+		<user>LocalSystem</user>
+		<password></password>
+	</serviceaccount>
+	<workingdirectory>E:\Work\Top-Pharma 0.2\backend</workingdirectory>
+</service>

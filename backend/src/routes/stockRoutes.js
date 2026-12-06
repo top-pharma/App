@@ -32,7 +32,7 @@ import {
   selectFefoSchema,
   stockIdParamsSchema,
   batchesWithFefoParamsSchema,
-  batchesWithFefoQuerySchema,
+  batchesWithFefoQuerySchema
 } from '../validators/stockValidator.js';
 import {
   validateBody,
@@ -41,6 +41,7 @@ import {
 } from '../middlewares/validateMiddleware.js';
 import { auditAction } from '../middlewares/auditLogMiddleware.js';
 import { AUDIT_ACTIONS } from '../models/AuditLog.js';
+import { getStockStats, getItemStockStats } from '../controllers/stockController.js';
 
 const router = express.Router();
 
@@ -115,6 +116,8 @@ router.post(
 // ────────────────────────────────────────────────────────────
 // GET /api/stocks/:id
 // ────────────────────────────────────────────────────────────
+router.get('/stats', requirePermissions('stocks.read'), getStockStats);
+
 router.get(
   '/:id',
   requirePermissions('stock.read'),
@@ -122,6 +125,8 @@ router.get(
   getStock
 );
 
+// ✅ إحصائيات دفعات صنف واحد (قبل /:id)
+router.get('/stats/item/:itemId', requirePermissions('stocks.read'), getItemStockStats);
 // ────────────────────────────────────────────────────────────
 // PATCH /api/stocks/:id
 // ────────────────────────────────────────────────────────────
@@ -160,4 +165,5 @@ router.delete(
   requirePermissions('stock.delete'),
   deleteEmptyStocksForItem,
 );
+
 export default router;

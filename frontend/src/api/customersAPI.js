@@ -1,10 +1,10 @@
 /**
  * @file customersAPI.js
- * @description دوال API للصيدليات — Phase A.8.
+ * @description دوال API للصيدليات.
  *
- * ✅ v25.1 (2026-12-05):
+ * ✅ v10.25 (2026-12-05):
+ * - إضافة getCustomerReturns (مرتجعات الصيدلية).
  * - إضافة deleteCustomerPermanent (حذف نهائي).
- * - تصدير getCustomerReturns في default (كانت مفقودة).
  */
 
 import axiosInstance from './axiosInstance.js';
@@ -24,13 +24,13 @@ export async function getCustomer(id) {
   return withId(data.data);
 }
 
-export async function getCustomerInvoices(id) {
-  const { data } = await axiosInstance.get(`/customers/${id}/invoices`);
+export async function getCustomerInvoices(id, params = {}) {
+  const { data } = await axiosInstance.get(`/customers/${id}/invoices`, { params });
   return data.data;
 }
 
-export async function getCustomerReturns(id) {
-  const { data } = await axiosInstance.get(`/customers/${id}/returns`);
+export async function getCustomerReturns(id, params = {}) {
+  const { data } = await axiosInstance.get(`/customers/${id}/returns`, { params });
   return data.data;
 }
 
@@ -62,6 +62,10 @@ export async function updateCustomer(id, payload) {
   return withId(data.data);
 }
 
+export async function reactivateCustomer(id) {
+  return updateCustomer(id, { isActive: true });
+}
+
 // ═══════════════════════════════════════════════
 // 4. الحذف
 // ═══════════════════════════════════════════════
@@ -85,6 +89,7 @@ export default {
   getCustomerStatement,
   createCustomer,
   updateCustomer,
+  reactivateCustomer,
   deleteCustomer,
   deleteCustomerPermanent,
 };

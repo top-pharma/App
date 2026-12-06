@@ -1,6 +1,10 @@
 /**
  * @file stocksAPI.js
  * @description دوال API للمخزون — Phase A.8.
+ *
+ * ✅ v10.26 (2026-12-06):
+ * - إضافة getStockStats (إحصائيات إجمالية: عدد الأصناف + إجمالي الكميات).
+ * - إصلاح deleteEmptyStocksForItem (كان يستخدم `api` غير معرف).
  */
 
 import axiosInstance from './axiosInstance.js';
@@ -42,6 +46,16 @@ export async function getSummary(params = {}) {
   return data.data;
 }
 
+// ✅ جديد: إحصائيات إجمالية
+export async function getStockStats(params = {}) {
+  const { data } = await axiosInstance.get('/stocks/stats', { params });
+  return data.data;
+}
+
+export async function getItemStockStats(itemId) {
+  const { data } = await axiosInstance.get(`/stocks/stats/item/${itemId}`);
+  return data.data;
+}
 // ═══════════════════════════════════════════════
 // 2. الإنشاء
 // ═══════════════════════════════════════════════
@@ -74,13 +88,17 @@ export async function selectFEFO(payload) {
   return data.data;
 }
 
+// ═══════════════════════════════════════════════
+// 5. الحذف النهائي
+// ═══════════════════════════════════════════════
+
 export async function deleteStockPermanent(id) {
   const { data } = await axiosInstance.delete(`/stocks/${id}/permanent`);
   return data;
 }
 
 export const deleteEmptyStocksForItem = async (itemId) => {
-  const { data } = await api.delete(`/stocks/item/${itemId}/empty`);
+  const { data } = await axiosInstance.delete(`/stocks/item/${itemId}/empty`);
   return data;
 };
 
@@ -91,6 +109,8 @@ export default {
   getExpiringSoon,
   getBelowReorder,
   getSummary,
+  getStockStats,
+  getItemStockStats,
   createStock,
   updateStock,
   deleteStock,

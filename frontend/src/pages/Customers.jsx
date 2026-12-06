@@ -1,7 +1,11 @@
 /**
  * @file CustomersPage.jsx
  * @description
- * صفحة إدارة الصيدليات — قائمة + بحث + إنشاء + تعديل + تعطيل + حظر.
+ * صفحة إدارة الصيدليات — قائمة + بحث + إنشاء + تعديل + تعطيل + حظر + عرض.
+ *
+ * ✅ v10.25 (2026-12-05):
+ * - إضافة زر "عرض" (Eye) — ينقل إلى صفحة تفاصيل الصيدلية.
+ * - إضافة useNavigate.
  */
 
 import { useEffect, useState } from 'react';
@@ -9,12 +13,12 @@ import {
   ArrowRight,
   Ban,
   CircleCheckBig,
+  Eye,
   Pencil,
   Plus,
   Power,
   Search,
   ShoppingBag,
-  Eye,
   Trash2,
   User,
 } from 'lucide-react';
@@ -34,13 +38,11 @@ import { useToast } from '../hooks/useToast.js';
 import { PAGINATION } from '../utils/constants.js';
 import { formatCurrency, formatDate } from '../utils/formatters.js';
 
-// ═══════════════════════════════════════════════
-// 1. المكون
-// ═══════════════════════════════════════════════
 function CustomersPage() {
   const toast = useToast();
   const { isAdmin, isSalesRep } = useAuth();
-    const navigate = useNavigate(); // ✅ أضف هذا السطر هنا
+  const navigate = useNavigate(); // ✅ تعريف navigate
+
   const {
     customers,
     pagination,
@@ -52,29 +54,22 @@ function CustomersPage() {
     reactivateCustomer,
   } = useCustomers();
 
-  // ✅ فلاتر
   const [search, setSearch] = useState('');
   const [filterActive, setFilterActive] = useState('all');
   const [filterBlocked, setFilterBlocked] = useState('all');
   const [page, setPage] = useState(PAGINATION.DEFAULT_PAGE);
   const [limit, setLimit] = useState(PAGINATION.DEFAULT_LIMIT);
 
-  // ✅ النموذج
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [editingCustomer, setEditingCustomer] = useState(null);
 
-  // ✅ الحذف
   const [confirmDelete, setConfirmDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
 
-  // ✅ الحظر
   const [blockDialog, setBlockDialog] = useState(null);
   const [blockReason, setBlockReason] = useState('');
   const [blocking, setBlocking] = useState(false);
 
-  // ═══════════════════════════════════════════════
-  // 2. تحميل البيانات
-  // ═══════════════════════════════════════════════
   useEffect(() => {
     const params = { page, limit };
     if (search) params.search = search;
@@ -85,9 +80,6 @@ function CustomersPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [page, limit, search, filterActive, filterBlocked]);
 
-  // ═══════════════════════════════════════════════
-  // 3. النموذج
-  // ═══════════════════════════════════════════════
   const openCreateForm = () => {
     setEditingCustomer(null);
     setIsFormOpen(true);
@@ -116,9 +108,6 @@ function CustomersPage() {
     return { success: false, error: result.error };
   };
 
-  // ═══════════════════════════════════════════════
-  // 4. الحذف
-  // ═══════════════════════════════════════════════
   const handleDelete = async () => {
     if (!confirmDelete) return;
     setDeleting(true);
@@ -133,9 +122,6 @@ function CustomersPage() {
     }
   };
 
-  // ═══════════════════════════════════════════════
-  // 5. الحظر / إلغاء الحظر
-  // ═══════════════════════════════════════════════
   const openBlockDialog = (customer) => {
     setBlockDialog(customer);
     setBlockReason(customer.blockReason || '');
@@ -143,7 +129,6 @@ function CustomersPage() {
 
   const handleBlock = async () => {
     if (!blockDialog) return;
-
     if (!blockReason.trim()) {
       toast.error('يجب إدخال سبب الحظر.');
       return;
@@ -174,9 +159,6 @@ function CustomersPage() {
     }
   };
 
-  // ═══════════════════════════════════════════════
-  // إعادة تفعيل صيدلية معطّلة
-  // ═══════════════════════════════════════════════
   const handleReactivate = async (customer) => {
     const result = await reactivateCustomer(customer.id);
     if (result.success) {
@@ -186,9 +168,6 @@ function CustomersPage() {
     }
   };
 
-  // ═══════════════════════════════════════════════
-  // 6. الأعمدة
-  // ═══════════════════════════════════════════════
   const columns = [
     {
       key: 'name',
@@ -215,9 +194,7 @@ function CustomersPage() {
       key: 'phone',
       label: 'الهاتف',
       render: (row) => (
-        <span className="text-sm numeric" dir="ltr">
-          {row.phone}
-        </span>
+        <span className="text-sm numeric" dir="ltr">{row.phone}</span>
       ),
     },
     {
@@ -245,10 +222,7 @@ function CustomersPage() {
       align: 'end',
       render: (row) => (
         <div className="text-left" dir="ltr">
-          <p
-            className={`text-sm numeric font-medium ${row.currentBalance > 0 ? 'text-danger-600' : 'text-neutral-700'
-              }`}
-          >
+          <p className={`text-sm numeric font-medium ${row.currentBalance > 0 ? 'text-danger-600' : 'text-neutral-700'}`}>
             {formatCurrency(row.currentBalance)}
           </p>
           {row.creditLimit > 0 && (
@@ -264,12 +238,7 @@ function CustomersPage() {
       label: 'الحالة',
       align: 'center',
       render: (row) => (
-        <span
-          className={`inline-block text-xs font-medium px-2 py-1 rounded-full ${row.isActive
-            ? 'bg-success-50 text-success-700'
-            : 'bg-neutral-100 text-neutral-500'
-            }`}
-        >
+        <span className={`inline-block text-xs font-medium px-2 py-1 rounded-full ${row.isActive ? 'bg-success-50 text-success-700' : 'bg-neutral-100 text-neutral-500'}`}>
           {row.isActive ? 'نشطة' : 'معطّلة'}
         </span>
       ),
@@ -278,89 +247,54 @@ function CustomersPage() {
       key: 'actions',
       label: 'إجراءات',
       align: 'center',
-      width: '170px',
+      width: '210px',
       render: (row) => {
-        // ⚠️ sales_rep لديه customers.read فقط — عرض بلا أزرار
         if (isSalesRep) {
           return <span className="text-xs text-neutral-400">عرض فقط</span>;
         }
 
+        const rowId = row.id || row._id;
+
         return (
           <div className="flex items-center justify-center gap-1">
+            {/* ✅ زر عرض التفاصيل */}
             <Button
               variant="ghost"
               size="sm"
               icon={Eye}
               onClick={() => {
-                const rowId = row.id || row._id;
-                if (!rowId) {
-                  toast.error('معرّف الصيدلية مفقود. أعد تحميل الصفحة.');
-                  return;
-                }
+                if (!rowId) { toast.error('معرّف الصيدلية مفقود.'); return; }
                 navigate(`/inventory/customers/${rowId}`);
               }}
               title="عرض التفاصيل"
             >
               {''}
             </Button>
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={Pencil}
-              onClick={() => openEditForm(row)}
-              title="تعديل"
-            >
+
+            <Button variant="ghost" size="sm" icon={Pencil} onClick={() => openEditForm(row)} title="تعديل">
               {''}
             </Button>
 
             {isAdmin && row.isActive && !row.isBlocked && (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={Ban}
-                onClick={() => openBlockDialog(row)}
-                title="حظر"
-                className="text-warning-600 hover:bg-warning-50"
-              >
+              <Button variant="ghost" size="sm" icon={Ban} onClick={() => openBlockDialog(row)} title="حظر" className="text-warning-600 hover:bg-warning-50">
                 {''}
               </Button>
             )}
 
             {isAdmin && row.isBlocked && (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={CircleCheckBig}
-                onClick={() => handleUnblock(row)}
-                title="إلغاء الحظر"
-                className="text-success-600 hover:bg-success-50"
-              >
+              <Button variant="ghost" size="sm" icon={CircleCheckBig} onClick={() => handleUnblock(row)} title="إلغاء الحظر" className="text-success-600 hover:bg-success-50">
                 {''}
               </Button>
             )}
 
             {isAdmin && row.isActive && (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={Trash2}
-                onClick={() => setConfirmDelete(row)}
-                title="تعطيل"
-                className="text-danger-600 hover:bg-danger-50"
-              >
+              <Button variant="ghost" size="sm" icon={Trash2} onClick={() => setConfirmDelete(row)} title="تعطيل" className="text-danger-600 hover:bg-danger-50">
                 {''}
               </Button>
             )}
 
             {isAdmin && !row.isActive && (
-              <Button
-                variant="ghost"
-                size="sm"
-                icon={Power}
-                onClick={() => handleReactivate(row)}
-                title="إعادة تفعيل"
-                className="text-success-600 hover:bg-success-50"
-              >
+              <Button variant="ghost" size="sm" icon={Power} onClick={() => handleReactivate(row)} title="إعادة تفعيل" className="text-success-600 hover:bg-success-50">
                 {''}
               </Button>
             )}
@@ -370,37 +304,24 @@ function CustomersPage() {
     },
   ];
 
-  // ═══════════════════════════════════════════════
-  // 7. Render
-  // ═══════════════════════════════════════════════
   return (
     <div className="space-y-6">
-      {/* العنوان */}
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div className="flex items-center gap-3">
-          <Link
-            to="/inventory"
-            className="p-2 rounded-md text-neutral-500 hover:bg-neutral-100 transition-colors"
-            title="رجوع إلى المخزون"
-          >
+          <Link to="/inventory" className="p-2 rounded-md text-neutral-500 hover:bg-neutral-100 transition-colors" title="رجوع إلى المخزون">
             <ArrowRight size={20} />
           </Link>
           <div>
             <h1 className="text-2xl font-bold text-neutral-900">الصيدليات</h1>
-            <p className="text-sm text-neutral-500 mt-0.5">
-              جميع العملاء صيدليات دائمة
-            </p>
+            <p className="text-sm text-neutral-500 mt-0.5">جميع العملاء صيدليات دائمة</p>
           </div>
         </div>
 
         {!isSalesRep && (
-          <Button icon={Plus} onClick={openCreateForm}>
-            صيدلية جديدة
-          </Button>
+          <Button icon={Plus} onClick={openCreateForm}>صيدلية جديدة</Button>
         )}
       </div>
 
-      {/* الفلاتر */}
       <Card noPadding>
         <div className="p-4 flex flex-col sm:flex-row gap-3">
           <div className="flex-1">
@@ -412,36 +333,19 @@ function CustomersPage() {
                 type="text"
                 placeholder="بحث بالاسم/الكود/الهاتف/المالك..."
                 value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPage(1);
-                }}
+                onChange={(e) => { setSearch(e.target.value); setPage(1); }}
                 className="w-full pr-10 pl-3 py-2 rounded-md border border-neutral-300 focus:outline-none focus:ring-2 focus:ring-primary-200 focus:border-primary-500 text-sm"
               />
             </div>
           </div>
 
-          <select
-            value={filterActive}
-            onChange={(e) => {
-              setFilterActive(e.target.value);
-              setPage(1);
-            }}
-            className="px-3 py-2 rounded-md border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200"
-          >
+          <select value={filterActive} onChange={(e) => { setFilterActive(e.target.value); setPage(1); }} className="px-3 py-2 rounded-md border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200">
             <option value="all">كل الحالات</option>
             <option value="active">نشطة</option>
             <option value="inactive">معطّلة</option>
           </select>
 
-          <select
-            value={filterBlocked}
-            onChange={(e) => {
-              setFilterBlocked(e.target.value);
-              setPage(1);
-            }}
-            className="px-3 py-2 rounded-md border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200"
-          >
+          <select value={filterBlocked} onChange={(e) => { setFilterBlocked(e.target.value); setPage(1); }} className="px-3 py-2 rounded-md border border-neutral-300 text-sm focus:outline-none focus:ring-2 focus:ring-primary-200">
             <option value="all">الكل</option>
             <option value="blocked">محظورة</option>
             <option value="unblocked">غير محظورة</option>
@@ -449,7 +353,6 @@ function CustomersPage() {
         </div>
       </Card>
 
-      {/* الجدول */}
       <Card noPadding>
         <div className="p-4">
           <Table
@@ -467,17 +370,13 @@ function CustomersPage() {
                 limit={pagination.limit}
                 total={pagination.total}
                 onPageChange={setPage}
-                onLimitChange={(newLimit) => {
-                  setLimit(newLimit);
-                  setPage(1);
-                }}
+                onLimitChange={(newLimit) => { setLimit(newLimit); setPage(1); }}
               />
             </div>
           )}
         </div>
       </Card>
 
-      {/* نموذج الصيدلية */}
       <CustomerForm
         isOpen={isFormOpen}
         onClose={closeForm}
@@ -485,46 +384,26 @@ function CustomersPage() {
         onSubmit={handleFormSubmit}
       />
 
-      {/* تأكيد الحذف */}
       <ConfirmDialog
         isOpen={Boolean(confirmDelete)}
         onClose={() => setConfirmDelete(null)}
         onConfirm={handleDelete}
         type="danger"
         title="تعطيل الصيدلية"
-        message={
-          confirmDelete
-            ? `هل أنت متأكد من تعطيل "${confirmDelete.name}"؟ لن تظهر في القوائم النشطة.`
-            : ''
-        }
+        message={confirmDelete ? `هل أنت متأكد من تعطيل "${confirmDelete.name}"؟ لن تظهر في القوائم النشطة.` : ''}
         confirmText="تعطيل"
         loading={deleting}
       />
 
-      {/* حوار الحظر */}
       <Modal
         isOpen={Boolean(blockDialog)}
-        onClose={() => {
-          setBlockDialog(null);
-          setBlockReason('');
-        }}
+        onClose={() => { setBlockDialog(null); setBlockReason(''); }}
         title="حظر الصيدلية"
         size="sm"
         footer={
           <>
-            <Button
-              variant="ghost"
-              onClick={() => {
-                setBlockDialog(null);
-                setBlockReason('');
-              }}
-              disabled={blocking}
-            >
-              إلغاء
-            </Button>
-            <Button variant="warning" onClick={handleBlock} loading={blocking}>
-              حظر
-            </Button>
+            <Button variant="ghost" onClick={() => { setBlockDialog(null); setBlockReason(''); }} disabled={blocking}>إلغاء</Button>
+            <Button variant="warning" onClick={handleBlock} loading={blocking}>حظر</Button>
           </>
         }
       >
@@ -532,19 +411,12 @@ function CustomersPage() {
           <div className="flex items-start gap-3 p-3 rounded-md bg-warning-50 border border-warning-200">
             <Ban size={20} className="text-warning-700 flex-shrink-0 mt-0.5" />
             <div className="text-sm text-warning-900">
-              <p className="font-medium">
-                سيتم حظر "{blockDialog?.name}" من الشراء.
-              </p>
-              <p className="text-xs mt-1">
-                لن يُسمح بإنشاء فواتير جديدة لهذه الصيدلية حتى إلغاء الحظر.
-              </p>
+              <p className="font-medium">سيتم حظر "{blockDialog?.name}" من الشراء.</p>
+              <p className="text-xs mt-1">لن يُسمح بإنشاء فواتير جديدة لهذه الصيدلية حتى إلغاء الحظر.</p>
             </div>
           </div>
-
           <div>
-            <label className="block mb-1.5 text-sm font-medium text-neutral-700">
-              سبب الحظر <span className="text-danger-600">*</span>
-            </label>
+            <label className="block mb-1.5 text-sm font-medium text-neutral-700">سبب الحظر <span className="text-danger-600">*</span></label>
             <textarea
               rows={3}
               value={blockReason}

@@ -282,7 +282,7 @@ export const listStocks = asyncHandler(async (req, res) => {
 
   const filter = {};
   
-  // ✅ إصلاح: دعم كلا الاسمين (item و itemId) لضمان عدم اختلاط الأصناف
+  // ✅ دعم كلا الاسمين (item و itemId)
   const targetItem = itemId || item;
   if (targetItem) filter.item = targetItem;
   
@@ -302,9 +302,27 @@ export const listStocks = asyncHandler(async (req, res) => {
     filter.expiry = { ...(filter.expiry || {}), $lte: threshold };
   }
 
+  // ✅ البحث بالصنف أو الدفعة أو الموقع (يؤثر على كل النتائج)
   if (search) {
     const rx = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-    filter.$or = [{ batch: rx }, { location: rx }];
+    
+    // 1. ابحث في الأصناف (Item) عن الأسماء المطابقة
+    const matchingItems = await Item.find({
+      $or: [
+        { tradeName: rx },
+        { scientificName: rx },
+        { tradeNameEn: rx },
+      ],
+    }).select('_id').lean();
+    
+    const matchingItemIds = matchingItems.map((i) => i._id);
+    
+    // 2. ابحث في الدفعات: batch أو location أو item
+    filter.$or = [
+      { batch: rx },
+      { location: rx },
+      { item: { $in: matchingItemIds } },
+    ];
   }
 
   const skip = (page - 1) * limit;
@@ -488,44 +506,75 @@ export const updateStock = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const updates = req.body;
 
-  // 🚫 v10.13 (Hotfix 0.5): منع تعديل كمية المخزون مباشرة
-  //    الكمية تُعدَّل حصرياً عبر مستند ضبط المخزون (StockAdjustment) — تعديل #2
-  //    هذا يضمن Audit trail + قيد محاسبي + فصل صلاحيات
-  if (updates.quantity !== undefined) {
-    throw new AppError(
-      'لا يمكن تعديل كمية المخزون مباشرة عبر هذه النقطة. استخدم مستند ضبط المخزون (Stock Adjustment).',
-      400,
-      'QUANTITY_UPDATE_FORBIDDEN'
-    );
-  }
-
   const stock = await Stock.findById(id);
   if (!stock) throw new AppError('الدفعة غير موجودة.', 404, 'STOCK_NOT_FOUND');
-  
-  const before = { quantity: stock.quantity, unitCost: stock.unitCost, unitPrice: stock.unitPrice, expiry: stock.expiry, isQuarantined: stock.isQuarantined };
 
-  if (updates.isQuarantined === true && !updates.quarantineReason && !stock.quarantineReason) {
-    throw new AppError('يجب إدخال سبب الحجر عند حجر الدفعة.', 400, 'QUARANTINE_REASON_REQUIRED');
-  }
-  if (updates.isQuarantined === false) stock.quarantineReason = '';
+  const before = {
+    quantity: stock.quantity,
+    unitCost: stock.unitCost,
+    unitPrice: stock.unitPrice,
+    expiry: stock.expiry,
+    isQuarantined: stock.isQuarantined,
+  };
 
-    // ✅ Hotfix 0.5: 'quantity' محذوفة — تُعدَّل عبر StockAdjustment فقط
-  const allowedFields = ['productionDate', 'expiry', 'location', 'unitCost', 'unitPrice', 'isQuarantined', 'quarantineReason', 'notes'];  for (const field of allowedFields) {
-    if (updates[field] !== undefined) stock[field] = updates[field];
+  // ✅ السماح بتعديل الكمية (مع تحذير في Audit Log)
+  if (updates.quantity !== undefined) {
+    const newQty = Number(updates.quantity);
+    if (Number.isNaN(newQty) || newQty < 0) {
+      throw new AppError('الكمية يجب أن تكون رقماً موجباً.', 400, 'INVALID_QUANTITY');
+    }
+    stock.quantity = newQty;
   }
+
+  // الحقول الأخرى المسموح تعديلها
+  const allowedFields = [
+    'productionDate', 'expiry', 'location', 'unitCost', 'unitPrice',
+    'isQuarantined', 'quarantineReason', 'notes',
+  ];
+
+  for (const field of allowedFields) {
+    if (updates[field] !== undefined) {
+      stock[field] = updates[field];
+    }
+  }
+
   await stock.save();
 
+  // ✅ تسجيل التعديل في Audit Log (مع تحذير إذا تغيرت الكمية)
+  const quantityChanged = before.quantity !== stock.quantity;
   await logAuditEvent({
-    req, action: AUDIT_ACTIONS.UPDATE, resource: 'Stock', resourceId: stock._id,
-    description: `تعديل دفعة: ${stock.batch}`, success: true,
-    meta: { before, after: { quantity: stock.quantity, isQuarantined: stock.isQuarantined } },
+    req,
+    action: AUDIT_ACTIONS.UPDATE,
+    resource: 'Stock',
+    resourceId: stock._id,
+    description: quantityChanged
+      ? `⚠️ تعديل كمية الدفعة ${stock.batch} يدوياً: ${before.quantity} → ${stock.quantity} (بدون قيد محاسبي)`
+      : `تعديل دفعة: ${stock.batch}`,
+    success: true,
+    meta: {
+      before,
+      after: {
+        quantity: stock.quantity,
+        unitCost: stock.unitCost,
+        unitPrice: stock.unitPrice,
+        isQuarantined: stock.isQuarantined,
+      },
+      quantityChanged,
+    },
   });
 
   const populated = await stock.populate([
     { path: 'item', select: 'tradeName scientificName category units' },
     { path: 'warehouse', select: 'name code' },
   ]);
-  return res.status(200).json({ success: true, data: buildStockPayload(populated) });
+
+  return res.status(200).json({
+    success: true,
+    data: buildStockPayload(populated),
+    warning: quantityChanged
+      ? 'تم تعديل الكمية دون إنشاء قيد محاسبي. تأكد من تسوية الحسابات إذا لزم الأمر.'
+      : undefined,
+  });
 });
 
 export const deleteStock = asyncHandler(async (req, res) => {
@@ -617,9 +666,138 @@ export const deleteEmptyStocksForItem = asyncHandler(async (req, res) => {
   });
 });
 
+/**
+ * GET /api/stocks/stats
+ * إحصائيات إجمالية للمخزون (عدد الأصناف + إجمالي الكميات).
+ */
+export const getStockStats = asyncHandler(async (req, res) => {
+  const {
+    item, itemId, warehouse, search,
+    expiringIn, onlyExpired, onlyQuarantined, hideZero, availableOnly,
+  } = req.validatedQuery || req.query;
 
+  const filter = {};
+
+  const targetItem = itemId || item;
+  if (targetItem) filter.item = targetItem;
+  if (warehouse) filter.warehouse = warehouse;
+  if (hideZero || availableOnly === 'true' || availableOnly === true) {
+    filter.quantity = { $gt: 0 };
+  }
+  if (onlyQuarantined) filter.isQuarantined = true;
+
+  if (onlyExpired) {
+    filter.expiry = { ...(filter.expiry || {}), $lt: new Date() };
+  } else if (typeof expiringIn === 'number') {
+    const threshold = new Date(Date.now() + expiringIn * 24 * 60 * 60 * 1000);
+    filter.expiry = { ...(filter.expiry || {}), $lte: threshold };
+  }
+
+  // ✅ البحث بالصنف أو الدفعة أو الموقع
+  if (search) {
+    const rx = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const matchingItems = await Item.find({
+      $or: [
+        { tradeName: rx },
+        { scientificName: rx },
+        { tradeNameEn: rx },
+      ],
+    }).select('_id').lean();
+    
+    const matchingItemIds = matchingItems.map((i) => i._id);
+    
+    filter.$or = [
+      { batch: rx },
+      { location: rx },
+      { item: { $in: matchingItemIds } },
+    ];
+  }
+
+  // ✅ حساب الإحصائيات باستخدام aggregate
+  const stats = await Stock.aggregate([
+    { $match: filter },
+    {
+      $group: {
+        _id: null,
+        uniqueItemIds: { $addToSet: '$item' },
+        totalQuantity: { $sum: '$quantity' },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        uniqueItemCount: { $size: '$uniqueItemIds' },
+        totalQuantity: { $round: ['$totalQuantity', 2] },
+      },
+    },
+  ]);
+
+  const result = stats[0] || { uniqueItemCount: 0, totalQuantity: 0 };
+
+  return res.status(200).json({
+    success: true,
+    data: result,
+  });
+});
+
+/**
+ * GET /api/stocks/stats/item/:itemId
+ * إحصائيات إجمالية لدفعات صنف واحد (كل الدفعات، وليس فقط الصفحة الحالية).
+ */
+export const getItemStockStats = asyncHandler(async (req, res) => {
+  const { itemId } = req.params;
+
+  const item = await Item.findById(itemId).select('_id');
+  if (!item) {
+    throw new AppError('الصنف غير موجود.', 404, 'ITEM_NOT_FOUND');
+  }
+
+  const now = new Date();
+  const nearThreshold = new Date(Date.now() + 90 * 24 * 60 * 60 * 1000);
+
+  const stats = await Stock.aggregate([
+    { $match: { item: item._id } },
+    {
+      $group: {
+        _id: null,
+        totalBatches: { $sum: 1 },
+        activeBatches: { $sum: { $cond: [{ $gt: ['$quantity', 0] }, 1, 0] } },
+        totalQuantity: { $sum: '$quantity' },
+        expiredBatches: { $sum: { $cond: [{ $lt: ['$expiry', now] }, 1, 0] } },
+        nearExpiryBatches: {
+          $sum: {
+            $cond: [
+              { $and: [{ $gte: ['$expiry', now] }, { $lte: ['$expiry', nearThreshold] }] },
+              1,
+              0,
+            ],
+          },
+        },
+        totalValue: { $sum: { $multiply: ['$quantity', '$unitCost'] } },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        totalBatches: 1,
+        activeBatches: 1,
+        totalQuantity: { $round: ['$totalQuantity', 2] },
+        expiredBatches: 1,
+        nearExpiryBatches: 1,
+        totalValue: { $round: ['$totalValue', 2] },
+      },
+    },
+  ]);
+
+  const result = stats[0] || {
+    totalBatches: 0, activeBatches: 0, totalQuantity: 0,
+    expiredBatches: 0, nearExpiryBatches: 0, totalValue: 0,
+  };
+
+  return res.status(200).json({ success: true, data: result });
+});
 
 export default {
-  listStocks, getStock, getBatchesWithFefo, getExpiringSoon, getBelowReorder, getSummary,
+  listStocks, getStock, getBatchesWithFefo, getExpiringSoon, getBelowReorder, getSummary,getStockStats, getItemStockStats, 
   createStock, updateStock, deleteStock, selectFefoRoute, selectFEFO, deleteStockPermanently,deleteEmptyStocksForItem,
 };

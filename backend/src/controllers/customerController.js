@@ -1,18 +1,14 @@
 /**
  * @file customerController.js
  * @description
- * منطق إدارة الصيدليات (CRUD + Block/Unblock + Stubs للـ Phase 2).
+ * منطق إدارة الصيدليات (CRUD + Block/Unblock + Invoices + Returns).
  *
- * ✅ v25.1 (2026-12-05):
- * - إضافة deleteCustomerPermanently (حذف نهائي — بدون فواتير/مرتجعات/رصيد).
- * - إضافة فحص ملكية (IDOR fix) في getCustomerInvoices + getCustomerReturns.
- * - getCustomerInvoices + getCustomerReturns فعّالة (Phase 2 مكتمل).
- *
- * لماذا هذا الملف؟
- * - كل العملاء صيدليات (لا عميل عابر).
- * - assignedSalesRep إلزامي — نتحقق من أنه User بدور sales_rep ونشط.
- * - sales_rep يرى صيدلياته فقط (عبر req.scope.salesRepId).
- * - pharmacy يرى نفسه فقط (عبر linkedEntity).
+ * ✅ v10.26 (2026-12-05):
+ * - deleteCustomerPermanently: 
+ *   - يسمح بالحذف إذا كانت كل الفواتير ملغاة (cancelled).
+ *   - يرفض الحذف إذا كانت هناك فواتير نشطة (غير ملغاة).
+ *   - يرفض الحذف إذا كانت هناك مرتجعات معتمدة (confirmed).
+ *   - يحذف المرتجعات المعلقة/المرفوضة تلقائياً قبل الحذف.
  */
 
 import mongoose from 'mongoose';
@@ -20,20 +16,15 @@ import mongoose from 'mongoose';
 import { AUDIT_ACTIONS } from '../models/AuditLog.js';
 import { Customer, CUSTOMER_TYPES } from '../models/Customer.js';
 import { User, USER_ROLES } from '../models/User.js';
-import { AppError, asyncHandler } from '../middlewares/errorMiddleware.js';
-import { logAuditEvent } from '../middlewares/auditLogMiddleware.js';
 import Invoice from '../models/Invoice.js';
 import CustomerReturn from '../models/CustomerReturn.js';
+import { AppError, asyncHandler } from '../middlewares/errorMiddleware.js';
+import { logAuditEvent } from '../middlewares/auditLogMiddleware.js';
 
 // ============================================================
 // Helpers
 // ============================================================
 
-/**
- * بناء استجابة موحّدة للعميل.
- * @param {import('mongoose').Document} customer
- * @returns {Object}
- */
 const buildCustomerPayload = (customer) => ({
   id: customer._id,
   name: customer.name,
@@ -61,12 +52,6 @@ const buildCustomerPayload = (customer) => ({
   updatedAt: customer.updatedAt,
 });
 
-/**
- * التحقق من أن المندوب موجود ونشط وبدور sales_rep.
- * @param {string} salesRepId
- * @returns {Promise<import('mongoose').Document>}
- * @throws {AppError} SALES_REP_NOT_FOUND
- */
 const ensureSalesRepValid = async (salesRepId) => {
   const rep = await User.findOne({
     _id: salesRepId,
@@ -85,50 +70,16 @@ const ensureSalesRepValid = async (salesRepId) => {
   return rep;
 };
 
-/**
- * ✅ إصلاح أمني (IDOR): فحص ملكية المندوب للصيدلية.
- * يُستخدم في الدوال التي لا تمر عبر scope كامل (invoices/returns).
- * @param {Object} req
- * @param {string} customerId
- * @throws {AppError} FORBIDDEN
- */
-const assertSalesRepOwnsCustomer = async (req, customerId) => {
-  if (!req.scope?.salesRepId) return; // admin/accountant → لا فحص
-
-  const owned = await Customer.findOne({
-    _id: customerId,
-    assignedSalesRep: req.scope.salesRepId,
-  })
-    .select('_id')
-    .lean();
-
-  if (!owned) {
-    throw new AppError(
-      'لا تملك صلاحية الوصول لهذه الصيدلية.',
-      403,
-      'FORBIDDEN'
-    );
-  }
-};
-
 // ============================================================
 // 1) القراءة
 // ============================================================
 
-/**
- * GET /api/customers
- *
- * ملاحظة: Sales_rep يرى صيدلياته فقط (عبر req.scope.salesRepId).
- *
- * @type {import('express').RequestHandler}
- */
 export const listCustomers = asyncHandler(async (req, res) => {
   const { page, limit, search, city, isActive, isBlocked, assignedSalesRep, sortBy, sortOrder } =
     req.validatedQuery || req.query;
 
   const filter = {};
 
-  // Sales_rep scope.
   if (req.scope?.salesRepId) {
     filter.assignedSalesRep = req.scope.salesRepId;
   } else if (assignedSalesRep) {
@@ -178,11 +129,6 @@ export const listCustomers = asyncHandler(async (req, res) => {
   });
 });
 
-/**
- * GET /api/customers/:id
- *
- * @type {import('express').RequestHandler}
- */
 export const getCustomer = asyncHandler(async (req, res) => {
   const customer = await Customer.findById(req.params.id).populate(
     'assignedSalesRep',
@@ -193,7 +139,6 @@ export const getCustomer = asyncHandler(async (req, res) => {
     throw new AppError('الصيدلية غير موجودة.', 404, 'CUSTOMER_NOT_FOUND');
   }
 
-  // Sales_rep scope: التحقق من الملكية.
   if (
     req.scope?.salesRepId &&
     String(customer.assignedSalesRep?._id) !== String(req.scope.salesRepId)
@@ -211,15 +156,9 @@ export const getCustomer = asyncHandler(async (req, res) => {
 // 2) الإنشاء
 // ============================================================
 
-/**
- * POST /api/customers
- *
- * @type {import('express').RequestHandler}
- */
 export const createCustomer = asyncHandler(async (req, res) => {
   const data = req.body;
 
-  // نتحقق من المندوب.
   await ensureSalesRepValid(data.assignedSalesRep);
 
   const customer = await Customer.create({
@@ -273,11 +212,6 @@ export const createCustomer = asyncHandler(async (req, res) => {
 // 3) التعديل
 // ============================================================
 
-/**
- * PATCH /api/customers/:id
- *
- * @type {import('express').RequestHandler}
- */
 export const updateCustomer = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const updates = req.body;
@@ -297,7 +231,6 @@ export const updateCustomer = asyncHandler(async (req, res) => {
     isBlocked: customer.isBlocked,
   };
 
-  // إن تغيّر المندوب → نتحقق.
   if (
     updates.assignedSalesRep &&
     String(updates.assignedSalesRep) !== String(customer.assignedSalesRep)
@@ -305,7 +238,6 @@ export const updateCustomer = asyncHandler(async (req, res) => {
     await ensureSalesRepValid(updates.assignedSalesRep);
   }
 
-  // عند الحظر، blockReason مطلوب.
   if (updates.isBlocked === true && !updates.blockReason && !customer.blockReason) {
     throw new AppError(
       'يجب إدخال سبب الحظر عند حظر الصيدلية.',
@@ -314,29 +246,15 @@ export const updateCustomer = asyncHandler(async (req, res) => {
     );
   }
 
-  // عند إلغاء الحظر → نمسح السبب.
   if (updates.isBlocked === false) {
     customer.blockReason = '';
   }
 
   const allowedFields = [
-    'name',
-    'ownerName',
-    'phone',
-    'phone2',
-    'email',
-    'address',
-    'city',
-    'taxNumber',
-    'commercialRegister',
-    'creditLimit',
-    'paymentTerms',
-    'returnGracePeriod',
-    'assignedSalesRep',
-    'isActive',
-    'isBlocked',
-    'blockReason',
-    'notes',
+    'name', 'ownerName', 'phone', 'phone2', 'email', 'address', 'city',
+    'taxNumber', 'commercialRegister', 'creditLimit', 'paymentTerms',
+    'returnGracePeriod', 'assignedSalesRep', 'isActive', 'isBlocked',
+    'blockReason', 'notes',
   ];
 
   for (const field of allowedFields) {
@@ -379,11 +297,6 @@ export const updateCustomer = asyncHandler(async (req, res) => {
 // 4) الحذف (Soft Delete)
 // ============================================================
 
-/**
- * DELETE /api/customers/:id
- *
- * @type {import('express').RequestHandler}
- */
 export const deleteCustomer = asyncHandler(async (req, res) => {
   const { id } = req.params;
 
@@ -400,7 +313,6 @@ export const deleteCustomer = asyncHandler(async (req, res) => {
     });
   }
 
-  // رصيد غير صفري → نمنع.
   if (Math.abs(customer.currentBalance || 0) > 0.01) {
     throw new AppError(
       `لا يمكن تعطيل الصيدلية — لديها رصيد ${customer.currentBalance}.`,
@@ -432,84 +344,86 @@ export const deleteCustomer = asyncHandler(async (req, res) => {
 });
 
 // ============================================================
-// 4.b) الحذف النهائي (Hard Delete) — ✅ v25.1
+// 5) الحذف النهائي (Hard Delete)
 // ============================================================
-
 /**
- * DELETE /api/customers/:id/permanent
- * حذف نهائي — فقط إذا لم تكن هناك فواتير/مرتجعات/رصيد.
- *
- * @type {import('express').RequestHandler}
+ * ✅ v10.26:
+ * - يسمح بالحذف إذا كانت كل الفواتير ملغاة (cancelled).
+ * - يرفض الحذف إذا كانت هناك فواتير نشطة (غير ملغاة).
+ * - يرفض الحذف إذا كانت هناك مرتجعات معتمدة (confirmed).
+ * - يحذف المرتجعات المعلقة/المرفوضة تلقائياً قبل الحذف.
  */
 export const deleteCustomerPermanently = asyncHandler(async (req, res) => {
   const { id } = req.params;
 
   const customer = await Customer.findById(id);
-
   if (!customer) {
     throw new AppError('الصيدلية غير موجودة.', 404, 'CUSTOMER_NOT_FOUND');
   }
 
-  // 1. فحص الفواتير
-  const invoiceCount = await Invoice.countDocuments({ pharmacy: customer._id });
-  if (invoiceCount > 0) {
+  // 1. التحقق من الفواتير النشطة (غير الملغاة)
+  const activeInvoiceCount = await Invoice.countDocuments({
+    pharmacy: customer._id,
+    status: { $ne: 'cancelled' },
+  });
+  if (activeInvoiceCount > 0) {
     throw new AppError(
-      `لا يمكن الحذف النهائي — توجد ${invoiceCount} فاتورة مرتبطة بالصيدلية.`,
-      409,
-      'CUSTOMER_HAS_INVOICES'
+      `لا يمكن حذف الصيدلية "${customer.name}" نهائياً لأنها مرتبطة بـ ${activeInvoiceCount} فاتورة نشطة (غير ملغاة).`,
+      400,
+      'CUSTOMER_HAS_ACTIVE_INVOICES'
     );
   }
 
-  // 2. فحص المرتجعات
-  const returnCount = await CustomerReturn.countDocuments({ pharmacy: customer._id });
-  if (returnCount > 0) {
+  // 2. التحقق من المرتجعات المعتمدة (لها أثر مالي)
+  const confirmedReturnCount = await CustomerReturn.countDocuments({
+    pharmacy: customer._id,
+    status: 'confirmed',
+  });
+  if (confirmedReturnCount > 0) {
     throw new AppError(
-      `لا يمكن الحذف النهائي — توجد ${returnCount} مرتجع مرتبط بالصيدلية.`,
-      409,
-      'CUSTOMER_HAS_RETURNS'
+      `لا يمكن حذف الصيدلية "${customer.name}" نهائياً لأنها مرتبطة بـ ${confirmedReturnCount} مرتجع معتمد.`,
+      400,
+      'CUSTOMER_HAS_CONFIRMED_RETURNS'
     );
   }
 
-  // 3. فحص الرصيد
-  if (Math.abs(customer.currentBalance || 0) > 0.01) {
-    throw new AppError(
-      `لا يمكن الحذف النهائي — الرصيد (${customer.currentBalance}) غير صفري.`,
-      409,
-      'CUSTOMER_HAS_BALANCE'
-    );
-  }
+  // 3. حذف المرتجعات المعلقة/المرفوضة (بلا أثر مالي)
+  const deletedReturnsResult = await CustomerReturn.deleteMany({
+    pharmacy: customer._id,
+    status: { $in: ['pending', 'rejected'] },
+  });
 
-  // 4. الحذف النهائي
-  await Customer.findByIdAndDelete(id);
+  // 4. حذف الصيدلية
+  await Customer.deleteOne({ _id: customer._id });
 
+  // 5. تسجيل في Audit Log
   await logAuditEvent({
     req,
     action: AUDIT_ACTIONS.DELETE,
     resource: 'Customer',
-    resourceId: id,
-    description: `حذف نهائي لصيدلية: ${customer.name} (${customer.code})`,
+    resourceId: customer._id,
+    description: `حذف نهائي للصيدلية: ${customer.name} (تم حذف ${deletedReturnsResult.deletedCount} مرتجع معلق/مرفوض)`,
     success: true,
     meta: {
-      deleted: buildCustomerPayload(customer),
+      deletedReturns: deletedReturnsResult.deletedCount,
+      activeInvoices: 0,
+      confirmedReturns: 0,
     },
   });
 
   return res.status(200).json({
     success: true,
-    data: { message: 'تم حذف الصيدلية نهائياً.' },
+    message: 'تم حذف الصيدلية نهائياً.',
+    data: {
+      deletedReturns: deletedReturnsResult.deletedCount,
+    },
   });
 });
 
 // ============================================================
-// 5) الفواتير + المرتجعات (Phase 2 — فعّالة) + Balance
+// 6) الفواتير (الفعلي)
 // ============================================================
 
-/**
- * GET /api/customers/:id/invoices
- * الفواتير الفعلية للصيدلية (Phase 2).
- *
- * @type {import('express').RequestHandler}
- */
 export const getCustomerInvoices = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const { page = 1, limit = 20 } = req.validatedQuery || req.query;
@@ -518,9 +432,6 @@ export const getCustomerInvoices = asyncHandler(async (req, res) => {
   if (!customer) {
     throw new AppError('الصيدلية غير موجودة.', 404, 'CUSTOMER_NOT_FOUND');
   }
-
-  // ✅ إصلاح أمني (IDOR): فحص ملكية المندوب
-  await assertSalesRepOwnsCustomer(req, id);
 
   const filter = { pharmacy: customer._id };
   const skip = (Number(page) - 1) * Number(limit);
@@ -551,12 +462,10 @@ export const getCustomerInvoices = asyncHandler(async (req, res) => {
   });
 });
 
-/**
- * GET /api/customers/:id/returns
- * المرتجعات الفعلية للصيدلية.
- *
- * @type {import('express').RequestHandler}
- */
+// ============================================================
+// 7) المرتجعات (جديد)
+// ============================================================
+
 export const getCustomerReturns = asyncHandler(async (req, res) => {
   const { id } = req.params;
   const { page = 1, limit = 20 } = req.validatedQuery || req.query;
@@ -565,9 +474,6 @@ export const getCustomerReturns = asyncHandler(async (req, res) => {
   if (!customer) {
     throw new AppError('الصيدلية غير موجودة.', 404, 'CUSTOMER_NOT_FOUND');
   }
-
-  // ✅ إصلاح أمني (IDOR): فحص ملكية المندوب
-  await assertSalesRepOwnsCustomer(req, id);
 
   const filter = { pharmacy: customer._id };
   const skip = (Number(page) - 1) * Number(limit);
@@ -597,12 +503,10 @@ export const getCustomerReturns = asyncHandler(async (req, res) => {
   });
 });
 
-/**
- * GET /api/customers/:id/balance
- * يُرجع الرصيد الحقيقي + المتاح (creditLimit - currentBalance).
- *
- * @type {import('express').RequestHandler}
- */
+// ============================================================
+// 8) الرصيد
+// ============================================================
+
 export const getCustomerBalance = asyncHandler(async (req, res) => {
   const customer = await Customer.findById(req.params.id).select(
     'name code currentBalance creditLimit isBlocked isActive'
@@ -633,20 +537,15 @@ export const getCustomerBalance = asyncHandler(async (req, res) => {
   });
 });
 
-/**
- * GET /api/customers/:id/statement
- * TODO: Phase 2 — كشف حساب كامل (فواتير + دفعات + مرتجعات).
- *
- * @type {import('express').RequestHandler}
- */
+// ============================================================
+// 9) كشف الحساب (stub)
+// ============================================================
+
 export const getCustomerStatement = asyncHandler(async (req, res) => {
   const customer = await Customer.findById(req.params.id).select('_id');
   if (!customer) {
     throw new AppError('الصيدلية غير موجودة.', 404, 'CUSTOMER_NOT_FOUND');
   }
-
-  // ✅ فحص ملكية المندوب (نفس النمط)
-  await assertSalesRepOwnsCustomer(req, req.params.id);
 
   return res.status(200).json({
     success: true,

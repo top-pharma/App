@@ -2,13 +2,10 @@
  * @file StocktakePage.jsx
  * @description صفحة الجرد — قائمة + إنشاء + تفاصيل + عدّ — #2.
  *
- * ✅ جديد (2026-11-19).
- *
- * المسار: /inventory/stocktake
- * - قائمة الجلسات (فلاتر: الحالة، المخزن، بحث)
- * - إنشاء جلسة (full / partial)
- * - تفاصيل جلسة: إدخال الكميات الفعلية + progress + إكمال
- * - عند الإكمال: تُنشأ StockAdjustment تلقائياً
+ * ✅ v11.0 (2026-12-06):
+ * - إضافة بحث ديناميكي في اختيار الأصناف (بدلاً من تحميل كل الأصناف).
+ * - إزالة availableItems (التي كانت تحمل 100 صنف فقط).
+ * - البحث يستدعي itemsAPI.listItems({ search, limit: 20 }).
  */
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
@@ -91,7 +88,12 @@ export default function StocktakePage() {
   const [createFreeze, setCreateFreeze] = useState(false);
   const [createNotes, setCreateNotes] = useState('');
   const [creating, setCreating] = useState(false);
-  const [availableItems, setAvailableItems] = useState([]);
+
+  // ✅ بحث الأصناف (ديناميكي)
+  const [itemSearch, setItemSearch] = useState('');
+  const [itemSearchResults, setItemSearchResults] = useState([]);
+  const [itemSearchLoading, setItemSearchLoading] = useState(false);
+  const [selectedItemsMap, setSelectedItemsMap] = useState({}); // { id: item }
 
   // Detail Modal
   const [detailStocktake, setDetailStocktake] = useState(null);
@@ -147,17 +149,32 @@ export default function StocktakePage() {
     })();
   }, []);
 
-  // Load items (لجرد جزئي)
+  // ✅ بحث ديناميكي للأصناف (debounced)
   useEffect(() => {
-    if (createModalOpen && createScope === 'partial' && !createCategory) {
-      (async () => {
-        try {
-          const result = await itemsAPI.listItems({ limit: 100, isActive: true });
-          setAvailableItems(result.items || []);
-        } catch { /* ignore */ }
-      })();
-    }
-  }, [createModalOpen, createScope, createCategory]);
+    if (!createModalOpen || createScope !== 'partial' || createCategory) return;
+
+    const timer = setTimeout(async () => {
+      if (!itemSearch.trim()) {
+        setItemSearchResults([]);
+        return;
+      }
+      setItemSearchLoading(true);
+      try {
+        const result = await itemsAPI.listItems({
+          search: itemSearch.trim(),
+          limit: 20,
+          isActive: true,
+        });
+        setItemSearchResults(result.items || []);
+      } catch (err) {
+        console.error('خطأ في بحث الأصناف:', err);
+      } finally {
+        setItemSearchLoading(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [itemSearch, createModalOpen, createScope, createCategory]);
 
   // ═══════════════════════════════════════════════════════════════
   // Actions
@@ -168,9 +185,24 @@ export default function StocktakePage() {
     setCreateScope('full');
     setCreateCategory('');
     setCreateItemIds([]);
+    setSelectedItemsMap({});
+    setItemSearch('');
+    setItemSearchResults([]);
     setCreateFreeze(false);
     setCreateNotes('');
     setCreateModalOpen(true);
+  };
+
+  const toggleItemSelection = (item, checked) => {
+    setCreateItemIds((prev) =>
+      checked ? [...prev, item.id] : prev.filter((id) => id !== item.id)
+    );
+    setSelectedItemsMap((prev) => {
+      const next = { ...prev };
+      if (checked) next[item.id] = item;
+      else delete next[item.id];
+      return next;
+    });
   };
 
   const handleCreate = async () => {
@@ -215,7 +247,6 @@ export default function StocktakePage() {
     try {
       const st = await stocktakesAPI.getStocktake(row.id);
       setDetailStocktake(st);
-      // تهيئة countedQuantity
       const counts = {};
       (st.items || []).forEach((it, idx) => {
         counts[idx] = it.countedQuantity !== null && it.countedQuantity !== undefined
@@ -243,18 +274,14 @@ export default function StocktakePage() {
 
   const handleCountUpdate = async (idx, value) => {
     if (!detailStocktake) return;
-    // Optimistic update
     setItemCounts((prev) => ({ ...prev, [idx]: value }));
 
     try {
-      const payload = {
-        countedQuantity: value === '' ? null : Number(value),
-      };
+      const payload = { countedQuantity: value === '' ? null : Number(value) };
       const st = await stocktakesAPI.updateItemCount(detailStocktake.id, idx, payload);
       setDetailStocktake(st);
     } catch (err) {
       toast.error(err?.error?.message || err?.message || 'فشل تحديث العدّ.');
-      // Rollback
       const original = detailStocktake.items[idx];
       setItemCounts((prev) => ({
         ...prev,
@@ -283,7 +310,6 @@ export default function StocktakePage() {
       setDetailStocktake(null);
       loadStocktakes();
       if (result.adjustment) {
-        // اذهب للمستند للاعتماد
         setTimeout(() => navigate(`/inventory/stock-adjustments/${result.adjustment.id}`), 500);
       }
     } catch (err) {
@@ -550,7 +576,7 @@ export default function StocktakePage() {
                 <label className="block mb-1 text-sm font-medium">تصنيف (اختياري)</label>
                 <select
                   value={createCategory}
-                  onChange={(e) => { setCreateCategory(e.target.value); setCreateItemIds([]); }}
+                  onChange={(e) => { setCreateCategory(e.target.value); setCreateItemIds([]); setSelectedItemsMap({}); setItemSearch(''); setItemSearchResults([]); }}
                   className="w-full px-3 py-2 rounded border border-neutral-300 text-sm"
                 >
                   <option value="">— كل التصنيفات —</option>
@@ -560,24 +586,63 @@ export default function StocktakePage() {
 
               {!createCategory && (
                 <div>
-                  <label className="block mb-1 text-sm font-medium">أصناف محددة (اختياري)</label>
-                  <div className="border border-neutral-300 rounded p-2 max-h-40 overflow-y-auto">
-                    {availableItems.length === 0 && <p className="text-xs text-neutral-500">لا توجد أصناف</p>}
-                    {availableItems.map((item) => (
-                      <label key={item.id} className="flex items-center gap-2 text-sm py-1">
-                        <input
-                          type="checkbox"
-                          checked={createItemIds.includes(item.id)}
-                          onChange={(e) => {
-                            setCreateItemIds((prev) =>
-                              e.target.checked ? [...prev, item.id] : prev.filter((id) => id !== item.id)
-                            );
-                          }}
-                        />
-                        <span>{item.tradeName}</span>
-                      </label>
-                    ))}
-                  </div>
+                  <label className="block mb-1 text-sm font-medium">ابحث عن أصناف (اختياري)</label>
+                  <input
+                    type="text"
+                    placeholder="اكتب اسم الصنف..."
+                    value={itemSearch}
+                    onChange={(e) => setItemSearch(e.target.value)}
+                    className="w-full px-3 py-2 rounded border border-neutral-300 text-sm"
+                  />
+
+                  {/* نتائج البحث */}
+                  {itemSearchLoading && <p className="text-xs text-neutral-500 mt-1">جاري البحث...</p>}
+
+                  {itemSearchResults.length > 0 && (
+                    <div className="border border-neutral-300 rounded p-2 max-h-40 overflow-y-auto mt-1">
+                      {itemSearchResults.map((item) => (
+                        <label key={item.id} className="flex items-center gap-2 text-sm py-1 hover:bg-neutral-50 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={createItemIds.includes(item.id)}
+                            onChange={(e) => toggleItemSelection(item, e.target.checked)}
+                          />
+                          <span>
+                            {item.tradeName}
+                            {item.scientificName && <span className="text-xs text-neutral-500"> ({item.scientificName})</span>}
+                          </span>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+
+                  {itemSearch.trim() && !itemSearchLoading && itemSearchResults.length === 0 && (
+                    <p className="text-xs text-neutral-500 mt-1">لا توجد نتائج.</p>
+                  )}
+
+                  {/* الأصناف المختارة */}
+                  {createItemIds.length > 0 && (
+                    <div className="mt-2">
+                      <p className="text-xs font-medium text-neutral-700">المختارة ({createItemIds.length}):</p>
+                      <div className="flex flex-wrap gap-1 mt-1">
+                        {createItemIds.map((id) => {
+                          const item = selectedItemsMap[id];
+                          return (
+                            <span key={id} className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-primary-100 text-primary-800 text-xs">
+                              {item?.tradeName || id}
+                              <button
+                                type="button"
+                                onClick={() => toggleItemSelection({ id }, false)}
+                                className="text-primary-600 hover:text-primary-800"
+                              >
+                                ×
+                              </button>
+                            </span>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
                 </div>
               )}
             </>

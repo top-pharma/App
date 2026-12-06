@@ -21,7 +21,7 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { Boxes, Calendar, Package } from 'lucide-react';
-
+import { AlertTriangle } from 'lucide-react';
 import Button from '../UI/Button.jsx';
 import Input from '../UI/Input.jsx';
 import Modal from '../UI/Modal.jsx';
@@ -311,11 +311,10 @@ function BatchForm({ isOpen, onClose, stock, onSubmit }) {
             </label>
             <select
               disabled={isEdit}
-              className={`w-full px-3 py-2 rounded-md border transition-colors focus:outline-none focus:ring-2 focus:ring-offset-0 text-sm disabled:bg-neutral-100 disabled:cursor-not-allowed ${
-                errors.item
+              className={`w-full px-3 py-2 rounded-md border transition-colors focus:outline-none focus:ring-2 focus:ring-offset-0 text-sm disabled:bg-neutral-100 disabled:cursor-not-allowed ${errors.item
                   ? 'border-danger-500 focus:border-danger-500 focus:ring-danger-200'
                   : 'border-neutral-300 focus:border-primary-500 focus:ring-primary-200'
-              }`}
+                }`}
               {...register('item')}
             >
               <option value="">— اختر صنفاً —</option>
@@ -338,11 +337,10 @@ function BatchForm({ isOpen, onClose, stock, onSubmit }) {
             </label>
             <select
               disabled={isEdit}
-              className={`w-full px-3 py-2 rounded-md border transition-colors focus:outline-none focus:ring-2 focus:ring-offset-0 text-sm disabled:bg-neutral-100 disabled:cursor-not-allowed ${
-                errors.warehouse
+              className={`w-full px-3 py-2 rounded-md border transition-colors focus:outline-none focus:ring-2 focus:ring-offset-0 text-sm disabled:bg-neutral-100 disabled:cursor-not-allowed ${errors.warehouse
                   ? 'border-danger-500 focus:border-danger-500 focus:ring-danger-200'
                   : 'border-neutral-300 focus:border-primary-500 focus:ring-primary-200'
-              }`}
+                }`}
               {...register('warehouse')}
             >
               <option value="">— اختر مخزناً —</option>
@@ -407,6 +405,17 @@ function BatchForm({ isOpen, onClose, stock, onSubmit }) {
                 error={errors.receivedQuantity?.message}
                 {...register('receivedQuantity')}
               />
+
+              {/* ✅ تحذير عند تعديل الكمية */}
+              {isEdit && (
+                <div className="bg-warning-50 border border-warning-200 rounded-md p-3 text-xs text-warning-800 flex items-start gap-2">
+                  <AlertTriangle size={16} className="flex-shrink-0 mt-0.5" />
+                  <div>
+                    <p className="font-bold mb-1">⚠️ تعديل الكمية يدوياً</p>
+                    <p>تعديل الكمية مباشرةً <strong>لا يُنشئ قيداً محاسبياً</strong>. استخدم "مستند ضبط المخزون" إذا كنت تريد تسوية محاسبية.</p>
+                  </div>
+                </div>
+              )}
               <p className="mt-1.5 text-xs text-neutral-500">
                 💡 الكمية تُعدّل مباشرة بالوحدة الأساسية (بلا تحويل).
               </p>
@@ -417,11 +426,10 @@ function BatchForm({ isOpen, onClose, stock, onSubmit }) {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div className="md:col-span-2">
                   <Input
-                    label={`الكمية المستلمة${
-                      selectedUnitShortLabel
+                    label={`الكمية المستلمة${selectedUnitShortLabel
                         ? ` (${selectedUnitShortLabel})`
                         : ''
-                    }`}
+                      }`}
                     type="number"
                     min="0"
                     step="0.01"

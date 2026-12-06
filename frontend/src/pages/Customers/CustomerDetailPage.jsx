@@ -1,16 +1,13 @@
 /**
  * @file CustomerDetailPage.jsx
  * @description صفحة تفاصيل الصيدلية — بيانات + فواتير + مرتجعات + إجراءات.
- *
- * ✅ v1.1 (2026-12-05):
- * - زر "حذف نهائي" أصبح يعمل فعلياً (كان يستدعي handleDeactivate خطأً).
- * - استبدال .catch الصامت بـ Promise.allSettled + toast.error.
- * - إضافة ConfirmDialog للحذف النهائي.
+ * ✅ v1.0 (2026-12-05): بنفس نمط SupplierDetailPage.
  */
+
 import { useEffect, useState, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import {
-  ArrowRight, Building2, Phone, Mail, MapPin, Package,
+  ArrowRight, Building2, Phone, Mail, MapPin, User, Package,
   Search, Trash2, Receipt, FileText, Power, Ban, CircleCheckBig
 } from 'lucide-react';
 
@@ -18,7 +15,6 @@ import Button from '../../components/UI/Button.jsx';
 import Card from '../../components/UI/Card.jsx';
 import Loading from '../../components/UI/Loading.jsx';
 import Modal from '../../components/UI/Modal.jsx';
-import ConfirmDialog from '../../components/UI/ConfirmDialog.jsx';
 
 import { useToast } from '../../hooks/useToast.js';
 import * as customersAPI from '../../api/customersAPI.js';
@@ -47,64 +43,37 @@ export default function CustomerDetailPage() {
   const [returns, setReturns] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  // فلاتر
   const [invoiceSearch, setInvoiceSearch] = useState('');
   const [invoiceStatus, setInvoiceStatus] = useState('all');
   const [returnStatus, setReturnStatus] = useState('all');
 
-  // حوار الحظر
   const [blockDialog, setBlockDialog] = useState(false);
   const [blockReason, setBlockReason] = useState('');
   const [blocking, setBlocking] = useState(false);
 
-  // ✅ حوار الحذف النهائي
-  const [confirmPermanentDelete, setConfirmPermanentDelete] = useState(false);
-  const [deletingPermanent, setDeletingPermanent] = useState(false);
-
-  // ═══════════════════════════════════════════
-  // تحميل البيانات
-  // ═══════════════════════════════════════════
   const loadData = async () => {
     setLoading(true);
     try {
-      // ✅ لا نخفي الأخطاء — allSettled بدل .catch الصامت
-      const [customerRes, invoicesRes, returnsRes] = await Promise.allSettled([
+      const [customerData, invoicesData, returnsData] = await Promise.all([
         customersAPI.getCustomer(id),
-        customersAPI.getCustomerInvoices(id),
-        customersAPI.getCustomerReturns(id),
+        customersAPI.getCustomerInvoices(id).catch(() => ({ items: [] })),
+        customersAPI.getCustomerReturns(id).catch(() => ({ items: [] })),
       ]);
-
-      // الصيدلية أساسية — إن فشلت، الصفحة لا معنى لها
-      if (customerRes.status === 'rejected') {
-        throw customerRes.reason;
-      }
-      setCustomer(customerRes.value);
-
-      if (invoicesRes.status === 'fulfilled') {
-        setInvoices(invoicesRes.value?.items || []);
-      } else {
-        toast.error('تعذّر تحميل الفواتير.');
-        setInvoices([]);
-      }
-
-      if (returnsRes.status === 'fulfilled') {
-        setReturns(returnsRes.value?.items || []);
-      } else {
-        toast.error('تعذّر تحميل المرتجعات.');
-        setReturns([]);
-      }
+      setCustomer(customerData);
+      setInvoices(invoicesData?.items || []);
+      setReturns(returnsData?.items || []);
     } catch (err) {
-      toast.error(err?.error?.message || 'فشل تحميل بيانات الصيدلية.');
+      toast.error('فشل تحميل بيانات الصيدلية');
     } finally {
       setLoading(false);
     }
   };
 
-  useEffect(() => { loadData(); }, [id]);
+  useEffect(() => {
+    loadData();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [id]);
 
-  // ═══════════════════════════════════════════
-  // إجراءات
-  // ═══════════════════════════════════════════
   const updateCustomerState = (updates) => setCustomer((prev) => ({ ...prev, ...updates }));
 
   const handleReactivate = async () => {
@@ -126,6 +95,17 @@ export default function CustomerDetailPage() {
       toast.success('تم التعطيل.');
     } catch (err) {
       toast.error(err?.error?.message || 'فشل التعطيل.');
+    }
+  };
+
+  const handleDeletePermanent = async () => {
+    if (!window.confirm(`هل أنت متأكد من حذف "${customer.name}" نهائياً؟ لا يمكن التراجع.`)) return;
+    try {
+      await customersAPI.deleteCustomerPermanent(id);
+      toast.success('تم حذف الصيدلية نهائياً.');
+      navigate('/inventory/customers');
+    } catch (err) {
+      toast.error(err?.error?.message || 'فشل الحذف النهائي.');
     }
   };
 
@@ -155,28 +135,6 @@ export default function CustomerDetailPage() {
     }
   };
 
-  // ✅ الحذف النهائي
-  const handlePermanentDelete = async () => {
-    setDeletingPermanent(true);
-    try {
-      await customersAPI.deleteCustomerPermanent(id);
-      toast.success('تم حذف الصيدلية نهائياً.');
-      setConfirmPermanentDelete(false);
-      navigate('/inventory/customers');
-    } catch (err) {
-      const msg =
-        err?.error?.message ||
-        err?.response?.data?.error?.message ||
-        'فشل الحذف النهائي.';
-      toast.error(msg);
-    } finally {
-      setDeletingPermanent(false);
-    }
-  };
-
-  // ═══════════════════════════════════════════
-  // فلاتر
-  // ═══════════════════════════════════════════
   const filteredInvoices = useMemo(() => {
     return invoices.filter((inv) => {
       const matchesSearch = (inv.invoiceNumber || '').toLowerCase().includes(invoiceSearch.toLowerCase());
@@ -194,9 +152,6 @@ export default function CustomerDetailPage() {
     });
   }, [returns, returnStatus]);
 
-  // ═══════════════════════════════════════════
-  // حالات التحميل
-  // ═══════════════════════════════════════════
   if (loading) return <Loading fullScreen text="جاري تحميل بيانات الصيدلية..." />;
   if (!customer) return <div className="text-center py-10 font-bold">الصيدلية غير موجودة</div>;
 
@@ -212,7 +167,6 @@ export default function CustomerDetailPage() {
       case 'pending': return { label: 'معلقة', class: 'bg-warning-100 text-warning-800' };
       case 'paid': return { label: 'مدفوعة', class: 'bg-success-100 text-success-800' };
       case 'partial': return { label: 'جزئية', class: 'bg-info-100 text-info-800' };
-      case 'overdue': return { label: 'متأخرة', class: 'bg-danger-100 text-danger-800' };
       case 'cancelled': return { label: 'ملغاة', class: 'bg-danger-100 text-danger-800' };
       default: return { label: status, class: 'bg-neutral-100 text-neutral-700' };
     }
@@ -241,21 +195,18 @@ export default function CustomerDetailPage() {
           </div>
         </div>
         <div className="flex items-center gap-2 flex-wrap">
-          {!customer.isActive && <Button variant="success" icon={Power} onClick={handleReactivate}>تنشيط</Button>}
-          {customer.isActive && <Button variant="warning" icon={Power} onClick={handleDeactivate}>تعطيل</Button>}
+          {!customer.isActive && (
+            <Button variant="success" icon={Power} onClick={handleReactivate}>تنشيط</Button>
+          )}
+          {customer.isActive && (
+            <Button variant="warning" icon={Power} onClick={handleDeactivate}>تعطيل</Button>
+          )}
           {!customer.isBlocked ? (
             <Button variant="warning" icon={Ban} onClick={() => setBlockDialog(true)}>حظر</Button>
           ) : (
             <Button variant="success" icon={CircleCheckBig} onClick={handleUnblock}>إلغاء الحظر</Button>
           )}
-          <Button
-            variant="danger"
-            icon={Trash2}
-            onClick={() => setConfirmPermanentDelete(true)}
-            disabled={!customer.isActive}
-          >
-            حذف نهائي
-          </Button>
+          <Button variant="danger" icon={Trash2} onClick={handleDeletePermanent} title="حذف نهائي">حذف نهائي</Button>
         </div>
       </div>
 
@@ -268,8 +219,14 @@ export default function CustomerDetailPage() {
           <InfoRow label="المندوب المسؤول" value={customer.assignedSalesRep?.name || '—'} />
           <InfoRow label="الرقم الضريبي" value={customer.taxNumber} />
           <InfoRow label="السجل التجاري" value={customer.commercialRegister} />
-          <InfoRow label="حالة الصيدلية" value={customer.isActive ? 'نشطة' : 'معطّلة'} valueClass={customer.isActive ? 'text-success-700 font-bold' : 'text-neutral-500'} />
-          {customer.isBlocked && <InfoRow label="محظورة" value={`نعم — ${customer.blockReason}`} valueClass="text-danger-700 font-bold" />}
+          <InfoRow
+            label="حالة الصيدلية"
+            value={customer.isActive ? 'نشطة' : 'معطّلة'}
+            valueClass={customer.isActive ? 'text-success-700 font-bold' : 'text-neutral-500'}
+          />
+          {customer.isBlocked && (
+            <InfoRow label="محظورة" value={`نعم — ${customer.blockReason}`} valueClass="text-danger-700 font-bold" />
+          )}
         </Card>
         <Card title="الاتصال" icon={Phone}>
           <InfoRow icon={Phone} label="الهاتف" value={customer.phone} />
@@ -302,7 +259,13 @@ export default function CustomerDetailPage() {
         <div className="p-4 border-b border-neutral-200 flex flex-col sm:flex-row gap-3">
           <div className="flex-1 relative">
             <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400" size={18} />
-            <input type="text" placeholder="بحث برقم الفاتورة..." value={invoiceSearch} onChange={(e) => setInvoiceSearch(e.target.value)} className="w-full pr-10 pl-3 py-2 rounded-md border border-neutral-300 text-sm" />
+            <input
+              type="text"
+              placeholder="بحث برقم الفاتورة..."
+              value={invoiceSearch}
+              onChange={(e) => setInvoiceSearch(e.target.value)}
+              className="w-full pr-10 pl-3 py-2 rounded-md border border-neutral-300 text-sm"
+            />
           </div>
           <select value={invoiceStatus} onChange={(e) => setInvoiceStatus(e.target.value)} className="px-3 py-2 rounded-md border border-neutral-300 text-sm">
             <option value="all">كل الحالات</option>
@@ -310,7 +273,6 @@ export default function CustomerDetailPage() {
             <option value="pending">معلقة</option>
             <option value="paid">مدفوعة</option>
             <option value="partial">جزئية</option>
-            <option value="overdue">متأخرة</option>
             <option value="cancelled">ملغاة</option>
           </select>
         </div>
@@ -339,7 +301,9 @@ export default function CustomerDetailPage() {
                       <td className="px-4 py-3 text-left numeric">{formatCurrency(inv.total)}</td>
                       <td className="px-4 py-3 text-left numeric text-success-700">{formatCurrency(inv.paidAmount)}</td>
                       <td className="px-4 py-3 text-left numeric font-bold text-danger-700">{formatCurrency(inv.remainingAmount)}</td>
-                      <td className="px-4 py-3 text-center"><span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.class}`}>{badge.label}</span></td>
+                      <td className="px-4 py-3 text-center">
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.class}`}>{badge.label}</span>
+                      </td>
                     </tr>
                   );
                 })
@@ -380,7 +344,9 @@ export default function CustomerDetailPage() {
                       <td className="px-4 py-3 font-mono text-xs font-bold text-primary-800">{ret.returnNumber}</td>
                       <td className="px-4 py-3 text-center text-xs">{formatDate(ret.returnDate)}</td>
                       <td className="px-4 py-3 text-left numeric">{formatCurrency(ret.total)}</td>
-                      <td className="px-4 py-3 text-center"><span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.class}`}>{badge.label}</span></td>
+                      <td className="px-4 py-3 text-center">
+                        <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${badge.class}`}>{badge.label}</span>
+                      </td>
                     </tr>
                   );
                 })
@@ -391,7 +357,18 @@ export default function CustomerDetailPage() {
       </Card>
 
       {/* حوار الحظر */}
-      <Modal isOpen={blockDialog} onClose={() => setBlockDialog(false)} title="حظر الصيدلية" size="sm" footer={<><Button variant="ghost" onClick={() => setBlockDialog(false)} disabled={blocking}>إلغاء</Button><Button variant="warning" onClick={handleBlock} loading={blocking}>حظر</Button></>}>
+      <Modal
+        isOpen={blockDialog}
+        onClose={() => setBlockDialog(false)}
+        title="حظر الصيدلية"
+        size="sm"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setBlockDialog(false)} disabled={blocking}>إلغاء</Button>
+            <Button variant="warning" onClick={handleBlock} loading={blocking}>حظر</Button>
+          </>
+        }
+      >
         <div className="space-y-4">
           <div className="flex items-start gap-3 p-3 rounded-md bg-warning-50 border border-warning-200">
             <Ban size={20} className="text-warning-700" />
@@ -399,22 +376,15 @@ export default function CustomerDetailPage() {
           </div>
           <div>
             <label className="block mb-1.5 text-sm font-medium text-neutral-700">سبب الحظر <span className="text-danger-600">*</span></label>
-            <textarea rows={3} value={blockReason} onChange={(e) => setBlockReason(e.target.value)} className="w-full px-3 py-2 rounded-md border border-neutral-300 text-sm" />
+            <textarea
+              rows={3}
+              value={blockReason}
+              onChange={(e) => setBlockReason(e.target.value)}
+              className="w-full px-3 py-2 rounded-md border border-neutral-300 text-sm"
+            />
           </div>
         </div>
       </Modal>
-
-      {/* ✅ حوار الحذف النهائي */}
-      <ConfirmDialog
-        isOpen={confirmPermanentDelete}
-        onClose={() => setConfirmPermanentDelete(false)}
-        onConfirm={handlePermanentDelete}
-        type="danger"
-        title="حذف نهائي للصيدلية"
-        message={`هل أنت متأكد من حذف "${customer.name}" نهائياً؟ لا يمكن التراجع. سيتم رفض العملية إذا كانت هناك فواتير أو مرتجعات أو رصيد.`}
-        confirmText="حذف نهائي"
-        loading={deletingPermanent}
-      />
     </div>
   );
 }

@@ -74,8 +74,7 @@ export const updateStockSchema = z
 
 export const listStocksQuerySchema = z.object({
   page: z.coerce.number().int().positive().default(1),
-  limit: z.coerce.number().int().positive().max(100).default(20),
-  item: optionalObjectIdSchema,
+limit: z.coerce.number().int().positive().max(500).default(20), // ✅ 100 → 500  item: optionalObjectIdSchema,
   warehouse: optionalObjectIdSchema,
   search: z.string().trim().max(100).optional(),
   expiringIn: z.coerce.number().int().positive().max(365).optional(),

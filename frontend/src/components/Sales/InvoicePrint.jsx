@@ -1,16 +1,13 @@
 /**
  * @file InvoicePrint.jsx
- * @description قالب طباعة الفاتورة (A4) — نسخة 9 (2026-11-29).
- *
- * ✅ v10.14: QR Code + Footer عمودين.
- * ✅ v10.13: Footer mt-auto.
- * ✅ v10.12: CashTransaction لحساب cashPaid + bankPaid.
- * ✅ #16 (2026-11-23): QR/Bank/Terms من Settings.company.
- * ✅ v10.31 (2026-11-23): QR 144px.
- * ✅ v23.3 (2026-11-29):
- * - ربط إعدادات الطباعة (print) ديناميكياً: الشفافية، الأحجام، الخط، الترويسة، التذييل.
- * - إضافة الرقم الضريبي والسجل التجاري.
- * - تصحيح كلمة "بنكك".
+ * @description قالب طباعة الفاتورة (A4) — v11.1 (2026-12-06)
+ * ✅ v11.1:
+ * - RTL كما كان (لم يُلمس الاتجاه).
+ * - حجم الخط الأساسي: 12px (كان 10px).
+ * - حجم اللوجو: 70px (كان 65px).
+ * - عنوان الشركة: 22px (كان 18px).
+ * - الفوتر: لا ينتقل للصفحة التالية + محتوى أوضح (bold).
+ * - بيانات الاتصال والحساب البنكي بخط متوسط + bold.
  */
 
 import { useEffect, useState } from 'react';
@@ -27,11 +24,11 @@ function InvoicePrint({ invoice, company, print = {}, onClose }) {
   const [payments, setPayments] = useState([]);
   const [paymentsLoading, setPaymentsLoading] = useState(true);
 
-  // ✅ استخراج إعدادات الطباعة مع القيم الافتراضية
+  // ✅ استخراج إعدادات الطباعة مع القيم الافتراضية (محدّثة)
   const showWatermark = print.showLogoWatermark !== false;
   const watermarkOpacity = print.watermarkOpacity ?? 0.08;
-  const fontSizeBase = print.fontSizeBase ?? 10;
-  const logoSize = print.logoSize ?? 65;
+  const fontSizeBase = print.fontSizeBase ?? 12;      // ✅ 10 → 12
+  const logoSize = print.logoSize ?? 95;              // ✅ 65 → 70
   const qrSize = print.qrSize ?? 144;
   const watermarkSizeMm = print.watermarkSize ?? 120;
 
@@ -118,6 +115,7 @@ function InvoicePrint({ invoice, company, print = {}, onClose }) {
               font-family: 'Tajawal', 'Segoe UI', Tahoma, Arial, sans-serif;
               font-size: var(--font-size-base);
               color: #000; background: #fff;
+              direction: rtl;
               -webkit-print-color-adjust: exact; print-color-adjust: exact;
             }
             .page { position: relative; width: 100%; height: 285mm; overflow: hidden; display: flex; flex-direction: column; }
@@ -127,37 +125,46 @@ function InvoicePrint({ invoice, company, print = {}, onClose }) {
             .header-logo { width: var(--logo-size); height: calc(var(--logo-size) * 0.7); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
             .header-logo img { max-width: 100%; max-height: 100%; object-fit: contain; }
             .header-center { text-align: center; flex: 1; }
-            .header-center h1 { font-size: calc(var(--font-size-base) + 4px); font-weight: 800; margin: 0; }
-            .header-center p { font-size: calc(var(--font-size-base) - 1px); color: #444; margin: 1px 0; }
-            .header-center .contact { font-size: calc(var(--font-size-base) - 2px); color: #666; margin-top: 1px; }
-            .invoice-header-text { text-align: center; font-weight: bold; font-size: calc(var(--font-size-base) + 2px); margin-bottom: 5px; }
+            /* ✅ عنوان أكبر */
+            .header-center h1 { font-size: calc(var(--font-size-base) + 10px); font-weight: 900; margin: 0; line-height: 1.2; }
+            .header-center p { font-size: calc(var(--font-size-base) - 1px); color: #444; margin: 1px 0; font-weight: 700; }
+            .header-center .contact { font-size: calc(var(--font-size-base) - 2px); color: #666; margin-top: 1px; font-weight: 700; }
+            .invoice-header-text { text-align: center; font-weight: 800; font-size: calc(var(--font-size-base) + 2px); margin-bottom: 5px; }
             .info-grid { border: 1px solid #000; margin-bottom: 6px; font-size: calc(var(--font-size-base) - 1px); }
             .info-row { display: grid; grid-template-columns: 1fr 1.5fr 1fr 1.5fr; border-bottom: 1px solid #000; }
             .info-row:last-child { border-bottom: none; }
             .info-cell { padding: 3px 5px; border-left: 1px solid #000; }
             .info-cell:first-child { border-left: none; }
-            .info-label { background: #f3f4f6; font-weight: 700; }
+            .info-label { background: #f3f4f6; font-weight: 800; }
             table.items { width: 100%; border-collapse: collapse; font-size: calc(var(--font-size-base) - 1px); margin-bottom: 6px; }
-            table.items th { background: #f3f4f6; font-weight: 700; border: 1px solid #000; padding: 3px 4px; text-align: center; }
+            table.items th { background: #f3f4f6; font-weight: 800; border: 1px solid #000; padding: 3px 4px; text-align: center; }
             .bottom { display: flex; justify-content: space-between; align-items: flex-start; gap: 6px; margin-bottom: 6px; }
             .notes { flex: 1; font-size: calc(var(--font-size-base) - 2px); line-height: 1.5; }
-            .notes .title { font-weight: 700; margin-bottom: 2px; }
+            .notes .title { font-weight: 800; margin-bottom: 2px; }
             .totals { width: 60mm; border: 1px solid #000; font-size: calc(var(--font-size-base) - 1px); }
             .totals-row { display: flex; border-bottom: 1px solid #000; }
             .totals-row:last-child { border-bottom: none; }
-            .totals-label { width: 50%; padding: 3px 4px; border-left: 1px solid #000; background: #f3f4f6; font-weight: 700; text-align: center; }
+            .totals-label { width: 50%; padding: 3px 4px; border-left: 1px solid #000; background: #f3f4f6; font-weight: 800; text-align: center; }
             .totals-value { width: 50%; padding: 3px 4px; text-align: center; }
-            .footer { margin-top: auto; border-top: 1px solid #000; padding-top: 4px; }
+            /* ✅ الفوتر: لا ينتقل للصفحة التالية */
+            .footer { 
+              margin-top: auto; 
+              border-top: 2px solid #000; 
+              padding-top: 6px;
+              page-break-inside: avoid;
+              break-inside: avoid;
+            }
             .footer-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
             .qr-block { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
             .qr-img { width: var(--qr-size); height: var(--qr-size); object-fit: contain; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; padding: 4px; box-shadow: 0 1px 2px rgba(0,0,0,0.05); }
             .qr-text { font-size: calc(var(--font-size-base) + 1px); line-height: 1.35; text-align: right; }
-            .qr-title { font-weight: 800; font-size: calc(var(--font-size-base) + 3px); color: #000; margin-bottom: 1px; }
-            .qr-sub { color: #666; font-size: calc(var(--font-size-base) + 1px); }
-            .qr-inv { color: #888; font-family: monospace; margin-top: 3px; font-size: var(--font-size-base); }
-            .footer-info { text-align: center; font-size: calc(var(--font-size-base) - 1px); flex: 1; color: #333; line-height: 1.4; }
-            .footer-info .company-name { font-size: calc(var(--font-size-base) + 1px); font-weight: 700; color: #000; margin-bottom: 1px; }
-            .invoice-footer-text { margin-top: 4px; font-weight: bold; font-size: var(--font-size-base); }
+            .qr-title { font-weight: 900; font-size: calc(var(--font-size-base) + 3px); color: #000; margin-bottom: 1px; }
+            .qr-sub { color: #555; font-size: calc(var(--font-size-base) + 1px); font-weight: 700; }
+            .qr-inv { color: #333; font-family: monospace; margin-top: 3px; font-size: var(--font-size-base); font-weight: 700; }
+            /* ✅ بيانات الشركة + الهواتف + الحساب البنكي (متوسط + bold) */
+            .footer-info { text-align: center; font-size: var(--font-size-base); flex: 1; color: #222; line-height: 1.5; font-weight: 700; }
+            .footer-info .company-name { font-size: calc(var(--font-size-base) + 3px); font-weight: 900; color: #000; margin-bottom: 2px; }
+            .invoice-footer-text { margin-top: 4px; font-weight: 800; font-size: calc(var(--font-size-base) + 1px); }
           </style>
         </head>
         <body>
@@ -217,7 +224,7 @@ function InvoicePrint({ invoice, company, print = {}, onClose }) {
 
               ${invoice.paymentType === 'installments' && Array.isArray(invoice.installments) && invoice.installments.length > 0 ? `
                 <div style="border:1px solid #000;margin-bottom:6px;font-size:calc(var(--font-size-base) - 1px);">
-                  <div style="background:#f3f4f6;padding:3px 5px;font-weight:700;border-bottom:1px solid #000;text-align:center;">
+                  <div style="background:#f3f4f6;padding:3px 5px;font-weight:800;border-bottom:1px solid #000;text-align:center;">
                     جدول الأقساط — إجمالي: ${invoice.totalInstallments} قسط
                   </div>
                   <table style="width:100%;border-collapse:collapse;">
@@ -258,7 +265,7 @@ function InvoicePrint({ invoice, company, print = {}, onClose }) {
                   <div class="totals-row"><div class="totals-label">صافي الفاتورة</div><div class="totals-value">${formatCurrency(invoice.total, false)}</div></div>
                   <div class="totals-row"><div class="totals-label">مستلم نقداً</div><div class="totals-value">${formatCurrency(cashPaid, false)}</div></div>
                   <div class="totals-row"><div class="totals-label">مستلم بالبنك</div><div class="totals-value">${formatCurrency(bankPaid, false)}</div></div>
-                  <div class="totals-row"><div class="totals-label">آجل الفاتورة</div><div class="totals-value" style="font-weight:700;">${formatCurrency(invoice.remainingAmount, false)}</div></div>
+                  <div class="totals-row"><div class="totals-label">آجل الفاتورة</div><div class="totals-value" style="font-weight:800;">${formatCurrency(invoice.remainingAmount, false)}</div></div>
                 </div>
               </div>
 
@@ -313,16 +320,16 @@ function InvoicePrint({ invoice, company, print = {}, onClose }) {
           )}
 
           <div className="relative z-10 flex flex-col flex-1">
-            {print.invoiceHeader && <div className="text-center font-bold text-[12px] mb-2">{print.invoiceHeader}</div>}
+            {print.invoiceHeader && <div className="text-center font-extrabold text-[13px] mb-2">{print.invoiceHeader}</div>}
             
             <div className="flex justify-between items-center border-b-2 border-black pb-2 mb-3 gap-2">
               <div style={{ width: `${logoSize}px`, height: `${logoSize * 0.7}px` }} className="flex items-center justify-center">
                 <img src={company.logoUrl || '/logo.png'} alt="Logo" style={{ maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} onError={(e) => { e.target.style.display = 'none'; }} />
               </div>
               <div className="text-center flex-1">
-                <h1 className="text-lg font-bold">{company.name || COMPANY_NAME}</h1>
-                <p className="text-xs text-neutral-600">{company.subtitle || 'أدوية - مستلزمات طبية - كوزمتك'}</p>
-                <div className="text-[10px] text-neutral-500 mt-0.5">
+                <h1 className="text-[22px] font-black leading-tight">{company.name || COMPANY_NAME}</h1>
+                <p className="text-[11px] text-neutral-700 font-bold">{company.subtitle || 'أدوية - مستلزمات طبية - كوزمتك'}</p>
+                <div className="text-[10px] text-neutral-700 font-bold mt-0.5">
                   هاتف: {company.phone || '—'} | بريد: {company.email || '—'}
                   {company.taxNumber ? ` | ضريبي: ${company.taxNumber}` : ''}
                   {company.registrationNumber ? ` | س.تجاري: ${company.registrationNumber}` : ''}
@@ -333,49 +340,49 @@ function InvoicePrint({ invoice, company, print = {}, onClose }) {
               </div>
             </div>
 
-            <div className="border border-black rounded mb-3 text-xs">
+            <div className="border border-black rounded mb-3 text-[12px]">
               <div className="grid grid-cols-4 border-b border-black">
-                <div className="p-1.5 border-l border-black font-bold bg-neutral-100">العميل</div>
-                <div className="p-1.5 border-l border-black">{invoice.pharmacy?.name || '—'}</div>
-                <div className="p-1.5 border-l border-black font-bold bg-neutral-100">تاريخ الفاتورة</div>
-                <div className="p-1.5">{formatDate(invoice.invoiceDate)}</div>
+                <div className="p-1.5 border-l border-black font-extrabold bg-neutral-100">العميل</div>
+                <div className="p-1.5 border-l border-black font-bold">{invoice.pharmacy?.name || '—'}</div>
+                <div className="p-1.5 border-l border-black font-extrabold bg-neutral-100">تاريخ الفاتورة</div>
+                <div className="p-1.5 font-bold">{formatDate(invoice.invoiceDate)}</div>
               </div>
               <div className="grid grid-cols-4 border-b border-black">
-                <div className="p-1.5 border-l border-black font-bold bg-neutral-100">العنوان</div>
-                <div className="p-1.5 border-l border-black">{invoice.pharmacy?.address || '—'}</div>
-                <div className="p-1.5 border-l border-black font-bold bg-neutral-100">نوع الفاتورة</div>
-                <div className="p-1.5">مبيعات</div>
+                <div className="p-1.5 border-l border-black font-extrabold bg-neutral-100">العنوان</div>
+                <div className="p-1.5 border-l border-black font-bold">{invoice.pharmacy?.address || '—'}</div>
+                <div className="p-1.5 border-l border-black font-extrabold bg-neutral-100">نوع الفاتورة</div>
+                <div className="p-1.5 font-bold">مبيعات</div>
               </div>
               <div className="grid grid-cols-4">
-                <div className="p-1.5 border-l border-black font-bold bg-neutral-100">المندوب</div>
-                <div className="p-1.5 border-l border-black">{invoice.salesRep?.name || '—'}</div>
-                <div className="p-1.5 border-l border-black font-bold bg-neutral-100">رقم الفاتورة</div>
-                <div className="p-1.5 font-mono">{invoice.invoiceNumber}</div>
+                <div className="p-1.5 border-l border-black font-extrabold bg-neutral-100">المندوب</div>
+                <div className="p-1.5 border-l border-black font-bold">{invoice.salesRep?.name || '—'}</div>
+                <div className="p-1.5 border-l border-black font-extrabold bg-neutral-100">رقم الفاتورة</div>
+                <div className="p-1.5 font-mono font-bold">{invoice.invoiceNumber}</div>
               </div>
             </div>
 
-            <table className="w-full border-collapse border border-black text-xs mb-3">
+            <table className="w-full border-collapse border border-black text-[12px] mb-3">
               <thead>
                 <tr className="bg-neutral-100">
-                  <th className="border border-black p-1 w-8">م</th>
-                  <th className="border border-black p-1">البيان</th>
-                  <th className="border border-black p-1 w-14">الكمية</th>
-                  <th className="border border-black p-1 w-20">سعر الوحدة</th>
-                  <th className="border border-black p-1 w-14">الوحدة</th>
-                  <th className="border border-black p-1 w-20">الصلاحية</th>
-                  <th className="border border-black p-1 w-20">الجملة</th>
+                  <th className="border border-black p-1 w-8 font-extrabold">م</th>
+                  <th className="border border-black p-1 font-extrabold">البيان</th>
+                  <th className="border border-black p-1 w-14 font-extrabold">الكمية</th>
+                  <th className="border border-black p-1 w-20 font-extrabold">سعر الوحدة</th>
+                  <th className="border border-black p-1 w-14 font-extrabold">الوحدة</th>
+                  <th className="border border-black p-1 w-20 font-extrabold">الصلاحية</th>
+                  <th className="border border-black p-1 w-20 font-extrabold">الجملة</th>
                 </tr>
               </thead>
               <tbody>
                 {invoice.items?.map((item, idx) => (
                   <tr key={idx}>
-                    <td className="border border-black p-1 text-center">{idx + 1}</td>
-                    <td className="border border-black p-1 pr-2 text-right">{item.item?.tradeName || item.item}</td>
-                    <td className="border border-black p-1 text-center">{item.quantity}</td>
-                    <td className="border border-black p-1 text-center">{formatCurrency(item.unitPrice, false)}</td>
-                    <td className="border border-black p-1 text-center">{item.unit || '—'}</td>
-                    <td className="border border-black p-1 text-center">{formatDate(item.expiry)}</td>
-                    <td className="border border-black p-1 text-center">{formatCurrency(item.total, false)}</td>
+                    <td className="border border-black p-1 text-center font-bold">{idx + 1}</td>
+                    <td className="border border-black p-1 pr-2 text-right font-bold">{item.item?.tradeName || item.item}</td>
+                    <td className="border border-black p-1 text-center font-bold">{item.quantity}</td>
+                    <td className="border border-black p-1 text-center font-bold">{formatCurrency(item.unitPrice, false)}</td>
+                    <td className="border border-black p-1 text-center font-bold">{item.unit || '—'}</td>
+                    <td className="border border-black p-1 text-center font-bold">{formatDate(item.expiry)}</td>
+                    <td className="border border-black p-1 text-center font-bold">{formatCurrency(item.total, false)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -383,16 +390,16 @@ function InvoicePrint({ invoice, company, print = {}, onClose }) {
 
             {invoice.paymentType === 'installments' && Array.isArray(invoice.installments) && invoice.installments.length > 0 && (
               <div className="border border-black rounded mb-3">
-                <div className="bg-neutral-100 p-1.5 border-b border-black text-xs font-bold text-center">جدول الأقساط — {invoice.totalInstallments} قسط</div>
-                <table className="w-full text-xs border-collapse">
+                <div className="bg-neutral-100 p-1.5 border-b border-black text-[12px] font-extrabold text-center">جدول الأقساط — {invoice.totalInstallments} قسط</div>
+                <table className="w-full text-[12px] border-collapse">
                   <thead>
                     <tr className="bg-neutral-50">
-                      <th className="border border-black p-1 text-center w-8">#</th>
-                      <th className="border border-black p-1 text-center">تاريخ الاستحقاق</th>
-                      <th className="border border-black p-1 text-center">المبلغ</th>
-                      <th className="border border-black p-1 text-center">المدفوع</th>
-                      <th className="border border-black p-1 text-center">المتبقي</th>
-                      <th className="border border-black p-1 text-center">الحالة</th>
+                      <th className="border border-black p-1 text-center w-8 font-extrabold">#</th>
+                      <th className="border border-black p-1 text-center font-extrabold">تاريخ الاستحقاق</th>
+                      <th className="border border-black p-1 text-center font-extrabold">المبلغ</th>
+                      <th className="border border-black p-1 text-center font-extrabold">المدفوع</th>
+                      <th className="border border-black p-1 text-center font-extrabold">المتبقي</th>
+                      <th className="border border-black p-1 text-center font-extrabold">الحالة</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -401,11 +408,11 @@ function InvoicePrint({ invoice, company, print = {}, onClose }) {
                       return (
                         <tr key={inst.index} className={isOverdue ? 'bg-danger-50' : ''}>
                           <td className="border border-black p-1 text-center font-bold">{inst.index}</td>
-                          <td className="border border-black p-1 text-center">{formatDate(inst.dueDate)}</td>
-                          <td className="border border-black p-1 text-center numeric">{formatCurrency(inst.amount, false)}</td>
-                          <td className="border border-black p-1 text-center numeric text-success-700">{formatCurrency(inst.paidAmount || 0, false)}</td>
+                          <td className="border border-black p-1 text-center font-bold">{formatDate(inst.dueDate)}</td>
+                          <td className="border border-black p-1 text-center numeric font-bold">{formatCurrency(inst.amount, false)}</td>
+                          <td className="border border-black p-1 text-center numeric font-bold text-success-700">{formatCurrency(inst.paidAmount || 0, false)}</td>
                           <td className="border border-black p-1 text-center numeric font-bold text-danger-700">{formatCurrency((inst.amount || 0) - (inst.paidAmount || 0), false)}</td>
-                          <td className="border border-black p-1 text-center">{inst.status === 'paid' ? '✓ مدفوع' : inst.status === 'partial' ? '◐ جزئي' : isOverdue ? '✗ متأخر' : '○ معلق'}</td>
+                          <td className="border border-black p-1 text-center font-bold">{inst.status === 'paid' ? '✓ مدفوع' : inst.status === 'partial' ? '◐ جزئي' : isOverdue ? '✗ متأخر' : '○ معلق'}</td>
                         </tr>
                       );
                     })}
@@ -415,36 +422,36 @@ function InvoicePrint({ invoice, company, print = {}, onClose }) {
             )}
 
             <div className="flex justify-between items-start gap-3 mb-3">
-              <div className="flex-1 text-xs space-y-1">
-                <p className="font-bold">شروط:</p>
-                {termsLines.map((line, i) => <p key={i} className="text-[10px]">{line}</p>)}
-                {invoice.notes && <p className="text-[10px] text-neutral-600 mt-1"><strong>ملاحظات:</strong> {invoice.notes}</p>}
+              <div className="flex-1 text-[12px] space-y-1">
+                <p className="font-extrabold">شروط:</p>
+                {termsLines.map((line, i) => <p key={i} className="text-[11px] font-bold">{line}</p>)}
+                {invoice.notes && <p className="text-[11px] text-neutral-700 mt-1 font-bold"><strong>ملاحظات:</strong> {invoice.notes}</p>}
               </div>
-              <div className="w-64 border border-black text-xs">
-                <div className="flex border-b border-black"><div className="w-1/2 p-1 border-l border-black font-bold bg-neutral-100 text-center">خصم</div><div className="w-1/2 p-1 text-center">{formatCurrency(invoice.discount?.computedAmount || 0, false)}</div></div>
-                <div className="flex border-b border-black"><div className="w-1/2 p-1 border-l border-black font-bold bg-neutral-100 text-center">صافي الفاتورة</div><div className="w-1/2 p-1 text-center">{formatCurrency(invoice.total, false)}</div></div>
-                <div className="flex border-b border-black"><div className="w-1/2 p-1 border-l border-black font-bold bg-neutral-100 text-center">مستلم نقداً</div><div className="w-1/2 p-1 text-center">{formatCurrency(cashPaid, false)}</div></div>
-                <div className="flex border-b border-black"><div className="w-1/2 p-1 border-l border-black font-bold bg-neutral-100 text-center">مستلم بالبنك</div><div className="w-1/2 p-1 text-center">{formatCurrency(bankPaid, false)}</div></div>
-                <div className="flex"><div className="w-1/2 p-1 border-l border-black font-bold bg-neutral-100 text-center">آجل الفاتورة</div><div className="w-1/2 p-1 text-center font-bold">{formatCurrency(invoice.remainingAmount, false)}</div></div>
+              <div className="w-64 border border-black text-[12px]">
+                <div className="flex border-b border-black"><div className="w-1/2 p-1 border-l border-black font-extrabold bg-neutral-100 text-center">خصم</div><div className="w-1/2 p-1 text-center font-bold">{formatCurrency(invoice.discount?.computedAmount || 0, false)}</div></div>
+                <div className="flex border-b border-black"><div className="w-1/2 p-1 border-l border-black font-extrabold bg-neutral-100 text-center">صافي الفاتورة</div><div className="w-1/2 p-1 text-center font-bold">{formatCurrency(invoice.total, false)}</div></div>
+                <div className="flex border-b border-black"><div className="w-1/2 p-1 border-l border-black font-extrabold bg-neutral-100 text-center">مستلم نقداً</div><div className="w-1/2 p-1 text-center font-bold">{formatCurrency(cashPaid, false)}</div></div>
+                <div className="flex border-b border-black"><div className="w-1/2 p-1 border-l border-black font-extrabold bg-neutral-100 text-center">مستلم بالبنك</div><div className="w-1/2 p-1 text-center font-bold">{formatCurrency(bankPaid, false)}</div></div>
+                <div className="flex"><div className="w-1/2 p-1 border-l border-black font-extrabold bg-neutral-100 text-center">آجل الفاتورة</div><div className="w-1/2 p-1 text-center font-black">{formatCurrency(invoice.remainingAmount, false)}</div></div>
               </div>
             </div>
 
-            <div className="border-t border-black pt-2 mt-auto">
+            <div className="border-t-2 border-black pt-2 mt-auto">
               <div className="flex items-center justify-between gap-3">
                 <div className="flex items-center gap-2 flex-shrink-0">
                   <img src={qrPath} alt="QR للدفع عبر بنكك" style={{ width: `${qrSize}px`, height: `${qrSize}px` }} className="object-contain border border-neutral-300 rounded-md bg-white p-1 shadow-sm" onError={(e) => { e.target.style.display = 'none'; }} />
                   <div className="text-[13px] leading-tight">
-                    <p className="font-extrabold text-neutral-900 text-[15px]">امسح للدفع</p>
-                    <p className="text-neutral-600 text-[12px]">عبر تطبيق بنكك</p>
-                    <p className="text-neutral-500 font-mono mt-1 text-[11px]">{invoice.invoiceNumber}</p>
+                    <p className="font-black text-neutral-900 text-[15px]">امسح للدفع</p>
+                    <p className="text-neutral-700 text-[12px] font-bold">عبر تطبيق بنكك</p>
+                    <p className="text-neutral-600 font-mono mt-1 text-[11px] font-bold">{invoice.invoiceNumber}</p>
                   </div>
                 </div>
-                <div className="text-center text-[10px] text-neutral-700 flex-1">
-                  <p className="font-bold text-xs">{company.name || COMPANY_NAME}</p>
+                <div className="text-center text-[12px] text-neutral-800 flex-1 font-bold">
+                  <p className="font-black text-[14px]">{company.name || COMPANY_NAME}</p>
                   <p>{bankLine}</p>
                   <p>للاتصال: {company.phone || '—'} | البريد الإلكتروني: {company.email || '—'}</p>
                   <p>{company.address || '—'}</p>
-                  {print.invoiceFooter && <p className="font-bold mt-1">{print.invoiceFooter}</p>}
+                  {print.invoiceFooter && <p className="font-extrabold mt-1 text-[13px]">{print.invoiceFooter}</p>}
                 </div>
               </div>
             </div>

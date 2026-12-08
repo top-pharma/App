@@ -13,7 +13,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ExcelJS from 'exceljs';
-import puppeteer from 'puppeteer-core';
 
 import { AppError } from '../middlewares/errorMiddleware.js';
 import { logger } from '../utils/logger.js';

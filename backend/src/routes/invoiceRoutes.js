@@ -1,15 +1,12 @@
 /**
  * @file invoiceRoutes.js
- * @description مسارات الفواتير — Phase 2.5 (مع المسودات).
+ * @description مسارات الفواتير — Phase 2.5 (مع المسودات) + تصدير PDF.
  *
  * ⚠️ ترتيب المسارات:
  * - /my-invoices قبل /:id
  * - /draft قبل /:id
+ * - /:id/pdf قبل /:id (جديد)
  * - /:id/finalize و /:id/draft بعد /:id
- *
- * ✅ 🅳 (2026-11-09) — P2:
- * - invoices.read → invoices.view (3 مواضع: /, /my-invoices, /:id)
- * - السبب: ALL_PERMISSIONS لا يحتوي invoices.read (فقط invoices.view).
  */
 
 import express from 'express';
@@ -27,6 +24,7 @@ import {
   registerPayment,
   getInstallmentsDue,
 } from '../controllers/invoiceController.js';
+import { generateInvoicePdf } from '../services/invoicePdfService.js'; // ✅ استيراد خدمة PDF
 
 import { requireAuth } from '../middlewares/authMiddleware.js';
 import {
@@ -41,6 +39,9 @@ import {
 } from '../middlewares/validateMiddleware.js';
 import { auditAction } from '../middlewares/auditLogMiddleware.js';
 import { AUDIT_ACTIONS } from '../models/AuditLog.js';
+
+import Invoice from '../models/Invoice.js'; // ✅ استيراد مباشر لجلب الفاتورة
+import Settings from '../models/Settings.js'; // ✅ استيراد مباشر لجلب إعدادات الشركة
 
 import {
   createInvoiceSchema,
@@ -60,12 +61,11 @@ router.use(requireAuth);
 
 // ============================================================
 // 1) القراءة
-// ✅ 🅳 (P2): invoices.view بدل invoices.read
 // ============================================================
 
 router.get(
   '/',
-  requirePermissions('invoices.view'),    // ✅ 🅳 (P2)
+  requirePermissions('invoices.view'),
   scopeSalesRepToOwnCustomers,
   validateQuery(listInvoicesQuerySchema),
   listInvoices
@@ -74,15 +74,84 @@ router.get(
 // ⚠️ قبل /:id
 router.get(
   '/my-invoices',
-  requirePermissions('invoices.view'),    // ✅ 🅳 (P2)
+  requirePermissions('invoices.view'),
   scopePharmacyToOwnData,
   validateQuery(listInvoicesQuerySchema),
   getMyInvoices
 );
 
+// ============================================================
+// ✅ 2) تصدير PDF (جديد) — يجب أن يكون قبل /:id
+// ============================================================
+router.get(
+  '/:id/pdf',
+  requirePermissions('invoices.view'),
+  validateParams(invoiceIdParamsSchema),
+  scopeSalesRepToOwnCustomers,
+  scopePharmacyToOwnData,
+  async (req, res, next) => {
+    try {
+      // 1. جلب الفاتورة (بنفس populate الموجود في getInvoice)
+      const invoice = await Invoice.findById(req.params.id)
+        .populate('pharmacy', 'name phone code address')
+        .populate('salesRep', 'name email')
+        .populate('warehouse', 'name code')
+        .populate('items.item', 'tradeName scientificName units')
+        .lean();
+
+      if (!invoice) {
+        return res.status(404).json({
+          success: false,
+          error: { code: 'INVOICE_NOT_FOUND', message: 'الفاتورة غير موجودة' },
+        });
+      }
+
+      // 2. التحقق من الصلاحيات (Scope)
+      if (
+        req.scope?.salesRepId &&
+        String(invoice.salesRep?._id) !== String(req.scope.salesRepId)
+      ) {
+        return res.status(403).json({
+          success: false,
+          error: { code: 'FORBIDDEN', message: 'غير مصرح' },
+        });
+      }
+      if (
+        req.scope?.customerId &&
+        String(invoice.pharmacy?._id) !== String(req.scope.customerId)
+      ) {
+        return res.status(403).json({
+          success: false,
+          error: { code: 'FORBIDDEN', message: 'غير مصرح' },
+        });
+      }
+
+      // 3. جلب إعدادات الشركة
+      const settings = await Settings.getSettings();
+      const company = settings?.company || {};
+
+      // 4. توليد PDF
+      const pdfBytes = await generateInvoicePdf(invoice, company);
+
+      // 5. إرسال الملف
+      res.setHeader('Content-Type', 'application/pdf');
+      res.setHeader(
+        'Content-Disposition',
+        `attachment; filename="invoice-${invoice.invoiceNumber}.pdf"`
+      );
+      res.send(Buffer.from(pdfBytes));
+    } catch (error) {
+      next(error);
+    }
+  }
+);
+
+// ============================================================
+// 3) القراءة الفردية
+// ============================================================
 router.get(
   '/:id',
-  requirePermissions('invoices.view'),    // ✅ 🅳 (P2)
+  requirePermissions('invoices.view'),
   validateParams(invoiceIdParamsSchema),
   scopeSalesRepToOwnCustomers,
   scopePharmacyToOwnData,
@@ -100,7 +169,7 @@ router.get(
 );
 
 // ============================================================
-// 2) الإنشاء (فاتورة نهائية أو مسودة)
+// 4) الإنشاء (فاتورة نهائية أو مسودة)
 // ============================================================
 
 router.post(
@@ -128,7 +197,7 @@ router.post(
 );
 
 // ============================================================
-// 3) التعديل
+// 5) التعديل
 // ============================================================
 
 router.patch(
@@ -158,12 +227,12 @@ router.patch(
 );
 
 // ============================================================
-// 4) الإجراءات
+// 6) الإجراءات
 // ============================================================
 
 router.post(
   '/:id/finalize',
-  requirePermissions('invoices.create'),  // نفس صلاحية الإنشاء
+  requirePermissions('invoices.create'),
   validateParams(invoiceIdParamsSchema),
   validateBody(finalizeInvoiceSchema),
   auditAction({

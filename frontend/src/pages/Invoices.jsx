@@ -258,17 +258,6 @@ function InvoicesPage() {
               </Button>
             </Link>
 
-            <Button
-              variant="ghost"
-              size="sm"
-              icon={Printer}
-              onClick={() => window.open(`/print/sales-invoice/${row.id}?autoprint=1`, '_blank')}
-              title="طباعة الفاتورة"
-              className="text-neutral-700 hover:bg-neutral-100"
-            >
-              {''}
-            </Button>
-
             {/* اعتماد سريع (للمسودات فقط) */}
             {isDraft && (
               <Button

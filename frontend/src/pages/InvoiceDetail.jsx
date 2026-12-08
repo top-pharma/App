@@ -1,14 +1,10 @@
 /**
  * @file InvoiceDetailPage.jsx
- * @description صفحة تفاصيل الفاتورة — Phase 2.5 + Dynamic Company (v11.2).
+ * @description صفحة تفاصيل الفاتورة — Phase 2.5 + Dynamic Company (v11.3).
  *
- * ✅ v11.2 (2026-11-22):
- * - إصلاح 400 في registerPayment: cashFundId/installmentIndex = undefined بدل null.
- * - إزالة "شيك" من خيارات طريقة الدفع.
- *
- * ✅ #16 (2026-11-23):
- * - إزالة bankAccountsAPI — كل بيانات الشركة الآن من Settings.company.
- * - company تحتوي: qrCodeUrl, bankName, bankAccountNumber, bankAccountName, terms.
+ * ✅ v11.3 (2026-12-08):
+ * - إزالة InvoicePrint القديم (تم استبداله بنظام الطباعة Route-Based).
+ * - الطباعة الآن عبر window.open('/print/sales-invoice/:id?autoprint=1').
  */
 
 import { useCallback, useEffect, useState } from 'react';
@@ -30,7 +26,6 @@ import Card from '../components/UI/Card.jsx';
 import Loading from '../components/UI/Loading.jsx';
 import Input from '../components/UI/Input.jsx';
 import Modal from '../components/UI/Modal.jsx';
-import InvoicePrint from '../components/Sales/InvoicePrint.jsx';
 import InvoiceForm from '../components/Sales/InvoiceForm.jsx';
 
 import { formatCurrency, formatDate } from '../utils/formatters.js';
@@ -93,13 +88,11 @@ function InvoiceDetailPage() {
   const [error, setError] = useState(null);
 
   const [company, setCompany] = useState(DEFAULT_COMPANY);
-  const [printSettings, setPrintSettings] = useState({});
 
   const [payments, setPayments] = useState([]);
   const [paymentsLoading, setPaymentsLoading] = useState(false);
   const [installmentsData, setInstallmentsData] = useState(null);
 
-  const [isPrintOpen, setIsPrintOpen] = useState(false);
   const [isPayOpen, setIsPayOpen] = useState(false);
   const [isCancelOpen, setIsCancelOpen] = useState(false);
   const [isEditDraftOpen, setIsEditDraftOpen] = useState(false);
@@ -130,15 +123,12 @@ function InvoiceDetailPage() {
           email: settings?.company?.email || DEFAULT_COMPANY.email,
           address: settings?.company?.address || DEFAULT_COMPANY.address,
           logoUrl: settings?.company?.logoUrl || DEFAULT_COMPANY.logoUrl,
-          qrCodeUrl:
-            settings?.company?.qrCodeUrl || DEFAULT_COMPANY.qrCodeUrl,
+          qrCodeUrl: settings?.company?.qrCodeUrl || DEFAULT_COMPANY.qrCodeUrl,
           bankName: settings?.company?.bankName || '',
           bankAccountNumber: settings?.company?.bankAccountNumber || '',
           bankAccountName: settings?.company?.bankAccountName || '',
           terms: settings?.company?.terms || '',
         });
-        setPrintSettings(settings?.print || {});
-
       } catch {
         // keep DEFAULT_COMPANY
       }
@@ -289,6 +279,11 @@ function InvoiceDetailPage() {
     loadInvoice();
   };
 
+  // ✅ الطباعة: فتح تاب جديد (Route-Based)
+  const handlePrint = () => {
+    window.open(`/print/sales-invoice/${invoice._id}?autoprint=1`, '_blank');
+  };
+
   if (loading) {
     return (
       <div className="flex items-center justify-center py-20">
@@ -339,13 +334,10 @@ function InvoiceDetailPage() {
         </div>
 
         <div className="flex gap-2 flex-wrap">
-          <Button
-            variant="outline"
-            icon={Printer}
-            onClick={() => window.open(`/print/sales-invoice/${invoice._id || id}?autoprint=1`, '_blank')}
-          >
+          <Button onClick={handlePrint} icon={Printer}>
             طباعة
-          </Button>          {canEditDraft && (
+          </Button>
+          {canEditDraft && (
             <Button variant="outline" icon={FileEdit} onClick={() => setIsEditDraftOpen(true)}>
               تعديل المسودة
             </Button>
@@ -611,15 +603,6 @@ function InvoiceDetailPage() {
           </Card>
         )}
       </div>
-
-      {isPrintOpen && (
-        <InvoicePrint
-          invoice={invoice}
-          company={company}
-          print={printSettings}
-          onClose={() => setIsPrintOpen(false)}
-        />
-      )}
 
       <Modal isOpen={isEditDraftOpen} onClose={() => setIsEditDraftOpen(false)}
         title="تعديل المسودة" size="full" closeOnOverlay={false}>

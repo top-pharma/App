@@ -1,10 +1,10 @@
 /**
  * @file PurchaseReceiptForm.jsx
  * @description نموذج إنشاء / تعديل إيصال استلام مشتريات.
- * ✅ v12.0 (2026-12-08):
- * - دعم وضع التعديل (mode="edit" + initialData).
- * - تكبير أعمدة الجدول (لتحسين القراءة).
- * - تحسين مظهر الحقول.
+ * ✅ v13.0 (2026-12-08):
+ * - تحويل حقل المورد من Select إلى بحث ديناميكي (Autocomplete).
+ * - إضافة Debounce للبحث عن الموردين.
+ * - إغلاق نتائج البحث عند النقر خارجها.
  */
 
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -71,15 +71,21 @@ const blockDecimalKeys = (e) => {
 function PurchaseReceiptForm({ mode = 'new', initialData = null, onSuccess, onCancel }) {
   const toast = useToast();
   const searchContainerRef = useRef(null);
+  const supplierSearchRef = useRef(null);
 
   const isEdit = mode === 'edit';
 
-  const [suppliers, setSuppliers] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [loadingOptions, setLoadingOptions] = useState(true);
 
   // الحقول الأساسية - معبأة من initialData إن وُجد
   const [supplier, setSupplier] = useState(initialData?.supplier?._id || initialData?.supplier || '');
+  const [supplierSearch, setSupplierSearch] = useState(initialData?.supplier?.name || '');
+  const [debouncedSupplierSearch, setDebouncedSupplierSearch] = useState('');
+  const [showSupplierResults, setShowSupplierResults] = useState(false);
+  const [searchingSuppliers, setSearchingSuppliers] = useState(false);
+  const [supplierResults, setSupplierResults] = useState([]);
+
   const [warehouse, setWarehouse] = useState(initialData?.warehouse?._id || initialData?.warehouse || '');
   const [supplierInvoiceNumber, setSupplierInvoiceNumber] = useState(initialData?.supplierInvoiceNumber || '');
   const [receiptDate, setReceiptDate] = useState(
@@ -126,16 +132,12 @@ function PurchaseReceiptForm({ mode = 'new', initialData = null, onSuccess, onCa
 
   const [isSubmitting, setIsSubmitting] = useState(false);
 
-  // تحميل الخيارات
+  // تحميل المستودعات (والموردين اختيارياً للعرض الأولي)
   useEffect(() => {
     const loadOptions = async () => {
       setLoadingOptions(true);
       try {
-        const [supRes, whRes] = await Promise.all([
-          suppliersAPI.listSuppliers({ limit: 100, isActive: true }),
-          warehousesAPI.listWarehouses({ limit: 100, isActive: true }),
-        ]);
-        setSuppliers(supRes.items || []);
+        const whRes = await warehousesAPI.listWarehouses({ limit: 100, isActive: true });
         const whs = whRes.items || [];
         setWarehouses(whs);
         if (!isEdit) {
@@ -151,6 +153,44 @@ function PurchaseReceiptForm({ mode = 'new', initialData = null, onSuccess, onCa
     loadOptions();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // ✅ Debounce بحث الموردين
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedSupplierSearch(supplierSearch.trim()), 300);
+    return () => clearTimeout(t);
+  }, [supplierSearch]);
+
+  // ✅ جلب الموردين عند البحث
+  useEffect(() => {
+    const loadSuppliers = async () => {
+      setSearchingSuppliers(true);
+      try {
+        const result = await suppliersAPI.listSuppliers({
+          search: debouncedSupplierSearch,
+          isActive: true,
+          limit: 50,
+        });
+        setSupplierResults(result.items || []);
+      } catch {
+        setSupplierResults([]);
+      } finally {
+        setSearchingSuppliers(false);
+      }
+    };
+    if (showSupplierResults) loadSuppliers();
+  }, [debouncedSupplierSearch, showSupplierResults]);
+
+  // ✅ إغلاق نتائج الموردين عند النقر خارجها
+  useEffect(() => {
+    if (!showSupplierResults) return undefined;
+    const handleClick = (e) => {
+      if (supplierSearchRef.current && !supplierSearchRef.current.contains(e.target)) {
+        setShowSupplierResults(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [showSupplierResults]);
 
   // البحث عن الأصناف
   useEffect(() => {
@@ -188,6 +228,12 @@ function PurchaseReceiptForm({ mode = 'new', initialData = null, onSuccess, onCa
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, [showItemResults]);
+
+  const handlePickSupplier = (sup) => {
+    setSupplier(sup.id || sup._id);
+    setSupplierSearch(sup.name || '');
+    setShowSupplierResults(false);
+  };
 
   const handlePickItem = (item) => {
     const baseCost = Number(item.units?.base?.cost) || 0;
@@ -347,8 +393,56 @@ function PurchaseReceiptForm({ mode = 'new', initialData = null, onSuccess, onCa
       {/* 1. البيانات الأساسية */}
       <Section title="بيانات المورّد والإيصال" icon={Receipt}>
         <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          <Select label="المورّد" required value={supplier} onChange={(e) => setSupplier(e.target.value)}
-            options={suppliers.map((s) => ({ value: s.id, label: `${s.name} (${s.code})` }))} />
+          {/* ✅ حقل بحث المورد الجديد */}
+          <div className="relative" ref={supplierSearchRef}>
+            <label className="block mb-1.5 text-sm font-medium text-neutral-700">
+              المورّد <span className="text-danger-600 mr-1">*</span>
+            </label>
+            <div className="relative">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" size={16} />
+              <input
+                type="text"
+                placeholder="ابحث باسم المورد أو الكود..."
+                value={supplierSearch}
+                onChange={(e) => {
+                  setSupplierSearch(e.target.value);
+                  setShowSupplierResults(true);
+                }}
+                onFocus={() => setShowSupplierResults(true)}
+                className="w-full pr-10 pl-3 py-2 rounded-md border border-neutral-300 text-sm focus:ring-2 focus:ring-primary-200 outline-none"
+                required
+              />
+            </div>
+
+            {searchingSuppliers && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-neutral-200 rounded-md shadow-lg p-3 text-center text-sm text-neutral-500 z-30">
+                <Loader2 size={16} className="inline animate-spin mr-2" /> جاري البحث...
+              </div>
+            )}
+
+            {showSupplierResults && !searchingSuppliers && supplierResults.length > 0 && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-neutral-200 rounded-md shadow-lg max-h-64 overflow-y-auto z-30">
+                {supplierResults.map((s) => (
+                  <button
+                    key={s.id || s._id}
+                    type="button"
+                    onClick={() => handlePickSupplier(s)}
+                    className="w-full text-right px-4 py-2 hover:bg-primary-50 border-b border-neutral-100 last:border-b-0"
+                  >
+                    <p className="font-medium text-neutral-900">{s.name} {s.code ? `(${s.code})` : ''}</p>
+                    <p className="text-xs text-neutral-500">{s.phone || ''}</p>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {showSupplierResults && !searchingSuppliers && supplierResults.length === 0 && debouncedSupplierSearch.length >= 2 && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-warning-50 border border-warning-200 rounded-md shadow-lg p-3 text-center text-sm text-warning-800 z-30">
+                ⚠️ لا توجد موردين مطابقين
+              </div>
+            )}
+          </div>
+
           <Select label="المخزن المستقبِل" required value={warehouse} onChange={(e) => setWarehouse(e.target.value)}
             options={warehouses.map((w) => ({ value: w.id, label: `${w.name}${w.isDefault ? ' (افتراضي)' : ''}` }))} />
           <Input label="رقم فاتورة المورّد" value={supplierInvoiceNumber} onChange={(e) => setSupplierInvoiceNumber(e.target.value)} placeholder="اختياري" maxLength={50} />
@@ -391,7 +485,6 @@ function PurchaseReceiptForm({ mode = 'new', initialData = null, onSuccess, onCa
               <table className="w-full text-sm">
                 <thead className="bg-gradient-to-b from-neutral-50 to-neutral-100 border-b-2 border-neutral-300">
                   <tr>
-                    {/* ✅ تكبير الأعمدة بشكل ملحوظ */}
                     <th className="px-4 py-3 text-right font-bold text-neutral-700 min-w-[240px]">الصنف</th>
                     <th className="px-4 py-3 text-center font-bold text-neutral-700 min-w-[140px]">رقم الدفعة *</th>
                     <th className="px-4 py-3 text-center font-bold text-neutral-700 min-w-[150px]">تاريخ الإنتاج</th>

@@ -167,7 +167,7 @@ export default defineConfig({
     // ✅ Proxy: يوجّه /api إلى Backend
     proxy: {
       '/api': {
-        target: 'http://localhost:5000',
+        target: 'http://localhost:5001',
         changeOrigin: true,
         secure: false,
         // ⚠️ لا نعيد كتابة المسار — Backend يستخدم /api

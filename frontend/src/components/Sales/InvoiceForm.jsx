@@ -1,7 +1,10 @@
 /**
  * @file InvoiceForm.jsx
- * @description نموذج إنشاء / تعديل مسودة فاتورة. v12.0 (2026-12-08)
- * ✅ تم إلغاء قيود الأسعار وإلزامية سبب التجاوز.
+ * @description نموذج إنشاء / تعديل مسودة فاتورة. v13.0 (2026-12-08)
+ * ✅ v13.0:
+ * - تحويل حقل الصيدلية من Select إلى بحث ديناميكي (Autocomplete).
+ * - إضافة Debounce للبحث عن الصيدليات.
+ * - إغلاق نتائج البحث عند النقر خارجها.
  */
 
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -43,8 +46,11 @@ const InvoiceForm = ({
   const toast = useToast();
   const showToast = toast.showToast || (() => { });
 
+  // Refs
   const searchInputRef = useRef(null);
+  const pharmacySearchRef = useRef(null);
 
+  // Basic Info
   const [pharmacy, setPharmacy] = useState(initialDraft?.pharmacy?._id || initialDraft?.pharmacy || '');
   const [salesRep, setSalesRep] = useState(() => {
     if (initialDraft?.salesRep?._id) return initialDraft.salesRep._id;
@@ -59,6 +65,7 @@ const InvoiceForm = ({
       : new Date().toISOString().slice(0, 10)
   );
 
+  // Items
   const [items, setItems] = useState(() => {
     if (!initialDraft?.items) return [];
     return initialDraft.items.map((it) => ({
@@ -77,6 +84,7 @@ const InvoiceForm = ({
     }));
   });
 
+  // Payment
   const [paymentType, setPaymentType] = useState(initialDraft?.paymentType || 'cash');
   const [dueDate, setDueDate] = useState(
     initialDraft?.dueDate ? new Date(initialDraft.dueDate).toISOString().slice(0, 10) : ''
@@ -86,17 +94,20 @@ const InvoiceForm = ({
   const [paymentMethod, setPaymentMethod] = useState(initialDraft?.paymentMethod || 'cash');
   const [cashFundId, setCashFundId] = useState('');
 
+  // Discount
   const [discountType, setDiscountType] = useState(initialDraft?.discount?.type || '');
   const [discountValue, setDiscountValue] = useState(initialDraft?.discount?.value || 0);
   const [discountReason, setDiscountReason] = useState(initialDraft?.discount?.reason || '');
 
   const [notes, setNotes] = useState(initialDraft?.notes || '');
 
+  // Installments
   const [installmentsMode, setInstallmentsMode] = useState('equal');
   const [installmentsIntervalDays, setInstallmentsIntervalDays] = useState(10);
   const [firstDueDate, setFirstDueDate] = useState('');
   const [customInstallments, setCustomInstallments] = useState([]);
 
+  // UI States
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [itemSearch, setItemSearch] = useState('');
   const [debouncedItemSearch, setDebouncedItemSearch] = useState('');
@@ -108,6 +119,16 @@ const InvoiceForm = ({
   const [salesReps, setSalesReps] = useState([]);
   const [loadingSalesReps, setLoadingSalesReps] = useState(false);
 
+  // ✅ بحث الصيدلية (Autocomplete)
+  const [pharmacySearch, setPharmacySearch] = useState(
+    initialDraft?.pharmacy?.name || ''
+  );
+  const [debouncedPharmacySearch, setDebouncedPharmacySearch] = useState('');
+  const [showPharmacyResults, setShowPharmacyResults] = useState(false);
+  const [searchingPharmacies, setSearchingPharmacies] = useState(false);
+  const [pharmacyResults, setPharmacyResults] = useState([]);
+
+  // Derived
   const subtotal = useMemo(
     () => items.reduce((sum, it) => sum + Number(it.unitPrice || 0) * Number(it.quantity || 0), 0),
     [items]
@@ -172,11 +193,19 @@ const InvoiceForm = ({
     return previewInstallments[previewInstallments.length - 1].dueDate;
   }, [previewInstallments]);
 
+  // ✅ Debounce بحث الأصناف
   useEffect(() => {
     const t = setTimeout(() => setDebouncedItemSearch(itemSearch.trim()), 300);
     return () => clearTimeout(t);
   }, [itemSearch]);
 
+  // ✅ Debounce بحث الصيدلية
+  useEffect(() => {
+    const t = setTimeout(() => setDebouncedPharmacySearch(pharmacySearch.trim()), 300);
+    return () => clearTimeout(t);
+  }, [pharmacySearch]);
+
+  // Load initial data
   useEffect(() => {
     if (!customers || customers.length === 0) fetchCustomers({ isActive: 'true', limit: 100 });
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -187,6 +216,7 @@ const InvoiceForm = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // Load sales reps
   useEffect(() => {
     const loadReps = async () => {
       setLoadingSalesReps(true);
@@ -206,6 +236,39 @@ const InvoiceForm = ({
     }
   }, [user]);
 
+  // ✅ جلب الصيدليات عند البحث
+  useEffect(() => {
+    const loadPharmacies = async () => {
+      setSearchingPharmacies(true);
+      try {
+        const result = await fetchCustomers({
+          search: debouncedPharmacySearch,
+          isActive: 'true',
+          limit: 50,
+        });
+        const list = result?.data?.items || result?.items || [];
+        setPharmacyResults(Array.isArray(list) ? list : []);
+      } catch {
+        setPharmacyResults([]);
+      } finally {
+        setSearchingPharmacies(false);
+      }
+    };
+    if (showPharmacyResults) loadPharmacies();
+  }, [debouncedPharmacySearch, showPharmacyResults, fetchCustomers]);
+
+  // ✅ إغلاق نتائج البحث عن الصيدلية عند النقر خارجها
+  useEffect(() => {
+    if (!showPharmacyResults) return undefined;
+    const handleClick = (e) => {
+      if (pharmacySearchRef.current?.contains(e.target)) return;
+      setShowPharmacyResults(false);
+    };
+    document.addEventListener('mousedown', handleClick);
+    return () => document.removeEventListener('mousedown', handleClick);
+  }, [showPharmacyResults]);
+
+  // Load items
   useEffect(() => {
     const loadItems = async () => {
       setSearchingItems(true);
@@ -227,6 +290,7 @@ const InvoiceForm = ({
     if (showItemResults) loadItems();
   }, [debouncedItemSearch, showItemResults, fetchItems]);
 
+  // ✅ إغلاق نتائج البحث عن الأصناف
   useEffect(() => {
     if (!showItemResults) return undefined;
     const handleClick = (e) => {
@@ -236,6 +300,13 @@ const InvoiceForm = ({
     document.addEventListener('mousedown', handleClick);
     return () => document.removeEventListener('mousedown', handleClick);
   }, [showItemResults]);
+
+  // Handlers
+  const handlePickPharmacy = (customer) => {
+    setPharmacy(customer.id || customer._id);
+    setPharmacySearch(customer.name || '');
+    setShowPharmacyResults(false);
+  };
 
   const handlePickItem = (item) => {
     if (!warehouse) {
@@ -384,7 +455,7 @@ const InvoiceForm = ({
       paidAmount: Number(effectivePaidAmount) || 0,
       paymentMethod: effectivePaidAmount > 0 ? paymentMethod : '',
       cashFundId: effectivePaidAmount > 0 && paymentMethod === 'cash' ? cashFundId || null : null,
-      overrideReason: '', // لم يعد مطلوباً
+      overrideReason: '',
       notes: notes.trim() || '',
     };
 
@@ -453,13 +524,57 @@ const InvoiceForm = ({
     <form onSubmit={handleSubmit} onClick={(e) => e.stopPropagation()} className="space-y-4">
       <Section title="البيانات الأساسية" icon={ShoppingCart}>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <Select
-            label="الصيدلية" required value={pharmacy}
-            onChange={(e) => setPharmacy(e.target.value)}
-            options={customers.map((c) => ({ value: c.id || c._id, label: `${c.name}${c.phone ? ` (${c.phone})` : ''}` }))}
-            disabled={mode === 'editDraft' || customersLoading}
-            placeholder={customersLoading ? 'جاري التحميل...' : '— اختر —'}
-          />
+          {/* ✅ حقل بحث الصيدلية الجديد */}
+          <div className="relative" ref={pharmacySearchRef}>
+            <label className="block text-sm font-medium text-neutral-700 mb-1">
+              الصيدلية <span className="text-danger-600">*</span>
+            </label>
+            <div className="relative">
+              <Search className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 pointer-events-none" size={16} />
+              <input
+                type="text"
+                placeholder="ابحث باسم الصيدلية أو الهاتف..."
+                value={pharmacySearch}
+                onChange={(e) => {
+                  setPharmacySearch(e.target.value);
+                  setShowPharmacyResults(true);
+                }}
+                onFocus={() => setShowPharmacyResults(true)}
+                disabled={mode === 'editDraft'}
+                className="w-full pr-10 pl-3 py-2 rounded-md border border-neutral-300 text-sm focus:ring-2 focus:ring-primary-200 outline-none"
+                required
+              />
+            </div>
+
+            {searchingPharmacies && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-neutral-200 rounded-md shadow-lg p-3 text-center text-sm text-neutral-500 z-30">
+                <Loader2 size={16} className="inline animate-spin mr-2" /> جاري البحث...
+              </div>
+            )}
+
+            {showPharmacyResults && !searchingPharmacies && pharmacyResults.length > 0 && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-neutral-200 rounded-md shadow-lg max-h-64 overflow-y-auto z-30">
+                {pharmacyResults.map((c) => (
+                  <button
+                    key={c.id || c._id}
+                    type="button"
+                    onClick={() => handlePickPharmacy(c)}
+                    className="w-full text-right px-4 py-2 hover:bg-primary-50 border-b border-neutral-100 last:border-b-0"
+                  >
+                    <p className="font-medium text-neutral-900">{c.name}</p>
+                    <p className="text-xs text-neutral-500">{c.phone || ''}</p>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {showPharmacyResults && !searchingPharmacies && pharmacyResults.length === 0 && debouncedPharmacySearch.length >= 2 && (
+              <div className="absolute top-full left-0 right-0 mt-1 bg-warning-50 border border-warning-200 rounded-md shadow-lg p-3 text-center text-sm text-warning-800 z-30">
+                ⚠️ لا توجد صيدليات مطابقة
+              </div>
+            )}
+          </div>
+
           <Select
             label="المندوب" required value={salesRep}
             onChange={(e) => setSalesRep(e.target.value)}

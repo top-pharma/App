@@ -8,47 +8,48 @@ export function PrintLayout({ header, footer, children }) {
         <tbody>
           <tr>
             <td className="content-cell">
-              {/* ✅ هذا الغلاف سيدفع التوقيعات لأسفل الجدول */}
               <div className="content-wrapper">
-                {children}
+                {/* 1. المحتوى */}
+                <div className="content-main">{children}</div>
+                {/* 2. Spacer — ينمو لملء الفراغ */}
+                <div className="footer-spacer" />
+                {/* 3. الفوتر — في الأسفل */}
+                {footer}
               </div>
             </td>
           </tr>
         </tbody>
-        <tfoot><tr><td>{footer}</td></tr></tfoot>
       </table>
     </div>
   );
 }
 
-// ✅ الهيدر المحدث: يستقبل بيانات الشركة (لوغو، اسم، هاتف، عنوان)
 export function InvoiceHeader({ title, documentNumber, date, company = {} }) {
-  const companyName = company.name || 'نظام Pharma';
+  const companyName = company.name || 'شركة توب فارما التجارية لتوزيع الأدوية';
   const subtitle = company.subtitle || 'أدوية - مستلزمات طبية - كوزمتك';
   const phone = company.phone || '—';
   const address = company.address || '';
   const logoUrl = company.logoUrl || '/logo.png';
 
   return (
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingBottom: '5mm', marginBottom: '4mm', borderBottom: '2px solid #1e40af' }}>
-      <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-        {logoUrl && <img src={logoUrl} alt="Logo" style={{ width: '65px', height: '65px', objectFit: 'contain' }} />}
+    <div className="invoice-header">
+      <div className="header-right">
+        {logoUrl && <img src={logoUrl} alt="Logo" className="header-logo" />}
         <div>
-          <h1 style={{ fontSize: '18px', fontWeight: 'bold', color: '#1e40af', margin: 0 }}>{companyName}</h1>
-          <p style={{ fontSize: '11px', color: '#6b7280', margin: '2px 0 0' }}>{subtitle}</p>
-          <p style={{ fontSize: '10px', color: '#6b7280', margin: '2px 0 0' }}>هاتف: {phone} | {address}</p>
+          <h1 className="header-title">{companyName}</h1>
+          <p className="header-subtitle">{subtitle}</p>
+          <p className="header-contact">هاتف: {phone} {address ? `| ${address}` : ''}</p>
         </div>
       </div>
-      <div style={{ textAlign: 'left', fontSize: '11px' }}>
-        <p style={{ margin: 0, fontWeight: 'bold', fontSize: '14px' }}>{title}</p>
-        <p style={{ margin: '4px 0 0' }}><strong>رقم المستند:</strong> {documentNumber}</p>
-        <p style={{ margin: 0 }}><strong>التاريخ:</strong> {date}</p>
+      <div className="header-left">
+        <p className="doc-title">{title}</p>
+        <p className="doc-meta"><strong>رقم المستند:</strong> {documentNumber}</p>
+        <p className="doc-meta"><strong>التاريخ:</strong> {date}</p>
       </div>
     </div>
   );
 }
 
-// ✅ الفوتر المحدث: يستقبل الـ QR وبيانات البنك
 export function InvoiceFooter({ company = {}, qrUrl }) {
   const companyName = company.name || 'نظام Pharma';
   const bankName = company.bankName || '—';
@@ -57,39 +58,19 @@ export function InvoiceFooter({ company = {}, qrUrl }) {
   const address = company.address || 'الخرطوم - السودان';
 
   return (
-    <div style={{ 
-      paddingTop: '4mm', 
-      marginTop: '4mm', 
-      borderTop: '2px solid #111', // ✅ خط الفاصل أصبح أسمك وأغمق
-      display: 'flex', 
-      justifyContent: 'space-between', 
-      alignItems: 'flex-end', 
-      color: '#000' // ✅ تعتيم اللون الأساسي
-    }}>
-      <div>
-        {/* اسم الشركة: لون أزرق غامق وخط عريض جداً */}
-        <p style={{ margin: 0, fontWeight: '900', fontSize: '13px', color: '#1e40af' }}>
-          {companyName}
-        </p>
-        
-        {/* بيانات البنك: حجم أكبر وخط عريض (Bold) ولون أسود */}
-        <p style={{ margin: '4px 0 0', fontWeight: '800', fontSize: '11.5px', color: '#000' }}>
-          حساب الشركة (بنك): {bankName} - {accountNumber} باسم: {accountName}
-        </p>
-        
-        {/* العنوان: خط عريض ولون أسود */}
-        <p style={{ margin: '3px 0 0', fontWeight: '700', fontSize: '11px', color: '#111' }}>
-          {address}
-        </p>
-        
-        {/* جملة التوليد الآلي (تبقى صغيرة ولكن أوضح قليلاً) */}
-        <p style={{ margin: '8px 0 0', fontSize: '9px', color: '#555', fontWeight: '600' }}>
-          هذا المستند تم توليده آلياً
-        </p>
+    <div className="invoice-footer">
+      <div className="footer-qr-section">
+        {qrUrl && <img src={qrUrl} alt="" className="footer-qr" />}
+        <p className="footer-qr-label">امسح للدفع</p>
       </div>
-      
-      <div style={{ textAlign: 'left' }}>
-        {qrUrl && <img src={qrUrl} alt="" style={{ width: '90px', height: '90px', objectFit: 'contain' }} />}
+      <div className="footer-divider"></div>
+      <div className="footer-info">
+        <p className="footer-company-name">{companyName}</p>
+        <p className="footer-bank-info">
+          حساب الشركة: {bankName} - {accountNumber} باسم: {accountName}
+        </p>
+        <p className="footer-address">{address}</p>
+        <p className="footer-note">تم توليده آلياً</p>
       </div>
     </div>
   );
@@ -100,39 +81,26 @@ export function SummaryAndTerms({ subtotal = 0, discount = 0, taxAmount = 0, tot
     <div className="summary-row">
       <div className="summary-block">
         <h4>ملخص مالي</h4>
-        <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-          <span>المجموع الفرعي</span><span>{formatCurrency(subtotal)}</span>
-        </div>
-        {discount > 0 && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px', color: '#b91c1c' }}>
-            <span>خصم</span><span>-{formatCurrency(discount)}</span>
-          </div>
-        )}
-        {taxAmount > 0 && (
-          <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '4px' }}>
-            <span>ضريبة</span><span>{formatCurrency(taxAmount)}</span>
-          </div>
-        )}
-        <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: '1.5px solid #374151', paddingTop: '4px', marginTop: '4px', fontWeight: 'bold', fontSize: '11px' }}>
-          <span>الإجمالي</span><span>{formatCurrency(total)}</span>
-        </div>
+        <div className="summary-line"><span>المجموع الفرعي</span><span>{formatCurrency(subtotal)}</span></div>
+        {discount > 0 && <div className="summary-line discount"><span>خصم</span><span>-{formatCurrency(discount)}</span></div>}
+        {taxAmount > 0 && <div className="summary-line"><span>ضريبة</span><span>{formatCurrency(taxAmount)}</span></div>}
+        <div className="summary-total"><span>الإجمالي</span><span>{formatCurrency(total)}</span></div>
       </div>
       <div className="terms-block">
         <h4>الشروط والأحكام</h4>
-        <p style={{ margin: 0, fontSize: '9.5px', color: '#4b5563', lineHeight: 1.5 }}>
-          {terms || 'البضاعة المباعة لا تُرد ولا تُستبدل بعد 7 أيام من تاريخ الاستلام.'}
-        </p>
+        <p className="terms-text">{terms || 'البضاعة المباعة لا تُرد ولا تُستبدل بعد 7 أيام من تاريخ الاستلام.'}</p>
       </div>
     </div>
   );
 }
 
-export function SignaturesRow({ roles = ['توقيع المستلم', 'توقيع أمين المخزن', 'توقيع المدير'] }) {
+export function SignaturesRow({ customerName }) {
   return (
     <div className="signatures-row">
-      {roles.map((role) => (
-        <div key={role} className="signature-box">{role}</div>
-      ))}
+      <div className="signature-box">
+        <span className="signature-label">توقيع العميل: {customerName || '—'}</span>
+        <span className="signature-line"></span>
+      </div>
     </div>
   );
 }

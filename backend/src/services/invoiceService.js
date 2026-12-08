@@ -321,76 +321,11 @@ const validateMaxInvoiceValue = async ({ total, overrideReason, req }) => {
 };
 
 /**
- * يتحقق من الأسعار عبر priceValidationService.
+ * ✅ تم إلغاء فحص الأسعار في الـ Backend بناءً على طلب الإدارة.
+ * النظام سيقبل أي سعر يتم إدخاله في الفاتورة.
  */
 const validatePricesOrThrow = async ({ items, warehouseId, overrideReason, req }) => {
-  if (!Array.isArray(items) || items.length === 0) {
-    throw new AppError('الفاتورة تحتاج بنداً واحداً على الأقل', 400, 'EMPTY_ITEMS');
-  }
-
-  // ✅ FEFO-AUTO ليس دفعة حقيقية — نجد أول دفعة صالحة (FEFO) قبل تمريره للـ validator
-  const lines = await Promise.all(
-    items.map(async (it) => {
-      const itemId = it.item || it.itemId;
-      let batchName = it.batch;
-
-      if (!batchName || batchName === 'FEFO-AUTO') {
-        const fefoBatch = await Stock.findOne({
-          item: itemId,
-          warehouse: warehouseId,
-          quantity: { $gt: 0 },
-          isQuarantined: false,
-          expiry: { $gt: new Date() },
-        })
-          .sort({ expiry: 1 })
-          .select('batch')
-          .lean();
-
-        batchName = fefoBatch?.batch || null;
-      }
-
-      if (!batchName) {
-        throw new AppError(
-          `لا توجد دفعات متاحة للصنف ${itemId} في المخزن المحدد.`,
-          400,
-          'NO_AVAILABLE_BATCH'
-        );
-      }
-
-      return {
-        item: itemId,
-        batch: batchName,   // ✅ دائماً اسم دفعة حقيقي (أو خطأ صريح)
-        unitPrice: Number(it.unitPrice),
-        quantity: Number(it.quantity),
-      };
-    })
-  );
-
-  const result = await priceValidationService.validateInvoicePrices({
-    items: lines,
-    warehouseId,
-    req: req || { user: null, rolePermissions: [] },
-  });
-
-  const blocked = (result.results || []).filter((r) => r.status === 'BLOCKED');
-  if (blocked.length > 0) {
-    const first = blocked[0];
-    throw new AppError(
-      first.message || 'سعر أحد البنود غير مسموح.',
-      400,
-      'PRICE_BLOCKED'
-    );
-  }
-
-  if (result.needsOverride && (!overrideReason || overrideReason.trim().length < 5)) {
-    throw new AppError(
-      'أحد الأسعار أقل من الحد الموصى به. يجب إدخال سبب تجاوز (5 أحرف على الأقل).',
-      400,
-      'OVERRIDE_REASON_REQUIRED'
-    );
-  }
-
-  return result;
+  return { results: [], needsOverride: false };
 };
 
 /**

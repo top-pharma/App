@@ -2,9 +2,10 @@
  * @file AppRoutes.jsx
  * @description تعريف مسارات التطبيق — Phase 1 → Phase 5 + تفاصيل.
  *
- * ✅ v11.2 (2026-12-05):
- * - إضافة SupplierDetailPage (/inventory/suppliers/:id).
- * - إضافة CustomerDetailPage (/inventory/customers/:id).
+ * ✅ v11.4 (2026-12-08):
+ * - حصر الطباعة في: الفاتورة (طويلة) + إيصال الاستلام.
+ * - إزالة /print/supplier-return و /print/customer-return (المرتجعات).
+ * - قائمة الأسعار تُطبع من داخل صفحتها (handlePrint).
  */
 
 import { lazy, Suspense } from 'react';
@@ -85,6 +86,11 @@ const ChangePasswordPage = lazy(() => import('../pages/ChangePasswordPage.jsx'))
 // Phase D — Settings
 const SettingsPage = lazy(() => import('../pages/SettingsPage.jsx'));
 
+// ✅ v11.4 — Print Pages (خارج Layout — بلا Sidebar/Header)
+// ⚠️ فقط: الفاتورة (طويلة) + إيصال الاستلام. المرتجعات تُطبع لاحقًا إن لزم.
+const PurchaseReceiptPrint = lazy(() => import('../pages/Print/PurchaseReceiptPrint.jsx'));
+const SalesInvoicePrint = lazy(() => import('../pages/Print/SalesInvoicePrint.jsx'));
+
 const SuspenseFallback = () => (
   <div className="flex items-center justify-center min-h-screen bg-neutral-50">
     <Loading size="lg" text="جاري تحميل الصفحة..." />
@@ -114,6 +120,19 @@ function AppRoutes() {
               <ChangePasswordPage />
             </ProtectedRoute>
           }
+        />
+
+        {/* ═══════════════════════════════════════════════
+            ✅ v11.4 — Print Routes (خارج Layout)
+            فقط: إيصال الاستلام + الفاتورة
+            ═══════════════════════════════════════════════ */}
+        <Route
+          path="/print/purchase-receipt/:id"
+          element={<ProtectedRoute><PurchaseReceiptPrint /></ProtectedRoute>}
+        />
+        <Route
+          path="/print/sales-invoice/:id"
+          element={<ProtectedRoute><SalesInvoicePrint /></ProtectedRoute>}
         />
 
         <Route path="/" element={<ProtectedRoute><Layout /></ProtectedRoute>}>

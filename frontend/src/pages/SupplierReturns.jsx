@@ -12,7 +12,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
   Plus, ArrowLeftRight, Search, X, AlertCircle, CheckCircle2,
-  Clock, Ban, Send, ThumbsUp, ThumbsDown, Wallet,
+  Clock, Ban, Send, ThumbsUp, Printer, ThumbsDown, Wallet,
 } from 'lucide-react';
 
 import { useAuth } from '../hooks/useAuth.js';

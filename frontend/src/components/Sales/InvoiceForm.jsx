@@ -1,16 +1,7 @@
 /**
  * @file InvoiceForm.jsx
- * @description نموذج إنشاء / تعديل مسودة فاتورة.
- *
- * ✅ v10.10 (2026-11-22):
- * - إصلاح حرج: CashSelector + طريقة الدفع يظهران لـ cash + installments.
- * - استعادة UI الأقساط.
- *
- * ✅ v10.24 (2026-11-23) — Hotfix بنيوي:
- * - إصلاح: buildPayload كان يلفّ كل المعالجات والـ JSX (خطأ 'export at top level').
- * - رفع handlePaymentTypeChange/validate/handleSubmit/handleSaveDraft للـ component level.
- * - حذف mappedItems الميتة (نسخة buildPayload القديمة).
- * - buildPayload الحية: + unitType + parseFloat بدل parseInt (لدعم الكميات الكسرية).
+ * @description نموذج إنشاء / تعديل مسودة فاتورة. v12.0 (2026-12-08)
+ * ✅ تم إلغاء قيود الأسعار وإلزامية سبب التجاوز.
  */
 
 import { useState, useEffect, useMemo, useRef } from 'react';
@@ -54,7 +45,6 @@ const InvoiceForm = ({
 
   const searchInputRef = useRef(null);
 
-  // ─── الحقول الأساسية ───
   const [pharmacy, setPharmacy] = useState(initialDraft?.pharmacy?._id || initialDraft?.pharmacy || '');
   const [salesRep, setSalesRep] = useState(() => {
     if (initialDraft?.salesRep?._id) return initialDraft.salesRep._id;
@@ -69,7 +59,6 @@ const InvoiceForm = ({
       : new Date().toISOString().slice(0, 10)
   );
 
-  // ─── البنود ───
   const [items, setItems] = useState(() => {
     if (!initialDraft?.items) return [];
     return initialDraft.items.map((it) => ({
@@ -88,7 +77,6 @@ const InvoiceForm = ({
     }));
   });
 
-  // ─── الدفع ───
   const [paymentType, setPaymentType] = useState(initialDraft?.paymentType || 'cash');
   const [dueDate, setDueDate] = useState(
     initialDraft?.dueDate ? new Date(initialDraft.dueDate).toISOString().slice(0, 10) : ''
@@ -98,22 +86,17 @@ const InvoiceForm = ({
   const [paymentMethod, setPaymentMethod] = useState(initialDraft?.paymentMethod || 'cash');
   const [cashFundId, setCashFundId] = useState('');
 
-  // خصم
   const [discountType, setDiscountType] = useState(initialDraft?.discount?.type || '');
   const [discountValue, setDiscountValue] = useState(initialDraft?.discount?.value || 0);
   const [discountReason, setDiscountReason] = useState(initialDraft?.discount?.reason || '');
 
-  // ملاحظات + override
   const [notes, setNotes] = useState(initialDraft?.notes || '');
-  const [overrideReason, setOverrideReason] = useState('');
 
-  // خيارات الأقساط
   const [installmentsMode, setInstallmentsMode] = useState('equal');
   const [installmentsIntervalDays, setInstallmentsIntervalDays] = useState(10);
   const [firstDueDate, setFirstDueDate] = useState('');
   const [customInstallments, setCustomInstallments] = useState([]);
 
-  // ─── حالة ───
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [itemSearch, setItemSearch] = useState('');
   const [debouncedItemSearch, setDebouncedItemSearch] = useState('');
@@ -124,13 +107,6 @@ const InvoiceForm = ({
   const [isFefoOpen, setIsFefoOpen] = useState(false);
   const [salesReps, setSalesReps] = useState([]);
   const [loadingSalesReps, setLoadingSalesReps] = useState(false);
-
-  // ─── القيم المحسوبة ───
-  const hasOverriddenItems = useMemo(
-    () => items.some((it) => it.isBelowRecommended === true),
-    [items]
-  );
-  const canOverridePrice = isAdmin || isAccountant;
 
   const subtotal = useMemo(
     () => items.reduce((sum, it) => sum + Number(it.unitPrice || 0) * Number(it.quantity || 0), 0),
@@ -195,10 +171,6 @@ const InvoiceForm = ({
     if (previewInstallments.length === 0) return null;
     return previewInstallments[previewInstallments.length - 1].dueDate;
   }, [previewInstallments]);
-
-  // ═══════════════════════════════════════════════════════════════
-  // Effects
-  // ═══════════════════════════════════════════════════════════════
 
   useEffect(() => {
     const t = setTimeout(() => setDebouncedItemSearch(itemSearch.trim()), 300);
@@ -265,10 +237,6 @@ const InvoiceForm = ({
     return () => document.removeEventListener('mousedown', handleClick);
   }, [showItemResults]);
 
-  // ═══════════════════════════════════════════════════════════════
-  // Handlers (component-level)
-  // ═══════════════════════════════════════════════════════════════
-
   const handlePickItem = (item) => {
     if (!warehouse) {
       showToast('اختر المخزن أولاً', 'warning');
@@ -280,7 +248,7 @@ const InvoiceForm = ({
     setIsFefoOpen(true);
   };
 
-    const handleFefoSelect = (batchData) => {
+  const handleFefoSelect = (batchData) => {
     if (!batchData) return;
     const qty = parseFloat(batchData.quantity) || 1;
     const price = Number(batchData.unitPrice) || 0;
@@ -291,7 +259,7 @@ const InvoiceForm = ({
       itemId: batchData.itemId || selectedItemForFefo?.id || selectedItemForFefo?._id,
       itemName: batchData.itemName || selectedItemForFefo?.tradeName || selectedItemForFefo?.name,
       batch: batchData.batch || FEFO_AUTO_BATCH,
-      displayBatch: batchData.displayBatch || batchData.batch || FEFO_AUTO_BATCH, // إضافة اسم الدفعة
+      displayBatch: batchData.displayBatch || batchData.batch || FEFO_AUTO_BATCH,
       expiry: batchData.expiry || null,
       quantity: qty,
       unit,
@@ -299,9 +267,9 @@ const InvoiceForm = ({
       unitPrice: price,
       unitCost: Number(batchData.unitCost) || 0,
       total: computedTotal,
-      isBelowRecommended: batchData.isBelowRecommended === true,
-      overrideReason: batchData.overrideReason || null,
-      units: batchData.units || selectedItemForFefo?.units || {}, // إضافة الوحدات
+      isBelowRecommended: false,
+      overrideReason: null,
+      units: batchData.units || selectedItemForFefo?.units || {},
     };
 
     setItems((prev) => [...prev, newItem]);
@@ -334,9 +302,6 @@ const InvoiceForm = ({
     if (!salesRep) { showToast('اختر المندوب', 'error'); return false; }
     if (!warehouse) { showToast('اختر المخزن', 'error'); return false; }
     if (items.length === 0) { showToast('أضف بنداً واحداً على الأقل', 'error'); return false; }
-    if (hasOverriddenItems && !overrideReason.trim()) {
-      showToast('أدخل سبب تجاوز السعر', 'error'); return false;
-    }
     if (paymentType === 'credit' && !dueDate) {
       showToast('حدد تاريخ الاستحقاق', 'error'); return false;
     }
@@ -419,7 +384,7 @@ const InvoiceForm = ({
       paidAmount: Number(effectivePaidAmount) || 0,
       paymentMethod: effectivePaidAmount > 0 ? paymentMethod : '',
       cashFundId: effectivePaidAmount > 0 && paymentMethod === 'cash' ? cashFundId || null : null,
-      overrideReason: hasOverriddenItems ? overrideReason.trim() : '',
+      overrideReason: '', // لم يعد مطلوباً
       notes: notes.trim() || '',
     };
 
@@ -484,13 +449,8 @@ const InvoiceForm = ({
     }
   };
 
-  // ═══════════════════════════════════════════════════════════════
-  // Render
-  // ═══════════════════════════════════════════════════════════════
-
   return (
     <form onSubmit={handleSubmit} onClick={(e) => e.stopPropagation()} className="space-y-4">
-      {/* 1. البيانات الأساسية */}
       <Section title="البيانات الأساسية" icon={ShoppingCart}>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <Select
@@ -527,7 +487,6 @@ const InvoiceForm = ({
         )}
       </Section>
 
-      {/* 2. البنود */}
       <Section title="البنود" icon={Package} description={`${items.length} بند`}>
         <div className="relative mb-3" ref={searchInputRef}>
           <Input
@@ -565,36 +524,8 @@ const InvoiceForm = ({
         </div>
 
         <InvoiceItemsTable items={items} onChange={setItems} emptyMessage="اختر صنفاً من القائمة أعلاه لإضافته." />
-
-        {hasOverriddenItems && (
-          <div className="mt-3 bg-warning-50 border-2 border-warning-300 rounded-md p-3 space-y-2">
-            <div className="flex items-start gap-2">
-              <Shield size={18} className="text-warning-700 flex-shrink-0 mt-0.5" />
-              <div className="text-sm text-warning-900">
-                <p className="font-bold">⚠️ بعض البنود بأسعار أقل من الحد الموصى به</p>
-                {!canOverridePrice && <p className="text-xs mt-1">لا تملك صلاحية التجاوز.</p>}
-              </div>
-            </div>
-            {canOverridePrice ? (
-              <div>
-                <label className="block text-xs font-medium text-warning-900 mb-1">سبب التجاوز العام *</label>
-                <textarea
-                  value={overrideReason} onChange={(e) => setOverrideReason(e.target.value)}
-                  className="w-full px-3 py-2 rounded-md border border-warning-300 text-sm focus:outline-none focus:ring-2 focus:ring-warning-200 bg-white"
-                  rows={2} placeholder="مثال: عميل دائم — خصم خاص، عرض ترويجي، ..." maxLength={500}
-                />
-              </div>
-            ) : (
-              <div className="bg-danger-50 border border-danger-200 rounded p-2 text-xs text-danger-800 flex items-start gap-2">
-                <Lock size={14} className="flex-shrink-0 mt-0.5" />
-                <span>لا تملك صلاحية حفظ فاتورة بأسعار أقل من الحد.</span>
-              </div>
-            )}
-          </div>
-        )}
       </Section>
 
-      {/* 3. الخصم */}
       <Section title="الخصم / البونص" icon={Tag} description="اختياري">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <Select
@@ -635,7 +566,6 @@ const InvoiceForm = ({
         )}
       </Section>
 
-      {/* 4. الدفع */}
       <Section title="الدفع" icon={CreditCard}>
         <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
           <Select
@@ -926,7 +856,6 @@ const InvoiceForm = ({
         </div>
       </Section>
 
-      {/* 5. الأزرار */}
       <div className="flex justify-end gap-2 pt-4 border-t">
         <Button type="button" variant="secondary" onClick={onClose} disabled={isSubmitting}>إلغاء</Button>
         {mode === 'new' && onSubmitDraft && (

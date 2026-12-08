@@ -1,23 +1,17 @@
 /**
  * @file InvoicesPage.jsx
- * @description صفحة الفواتير — Phase 2.5 (دعم الفواتير المبدئية).
- *
- * ✅ Phase A.8: listInvoices يعيد { items, pagination }.
- * ✅ 🅳: زر "إنشاء فاتورة" + auto-open via location.state.openCreateForm.
- * ✅ 🅵 (2026-11-10):
- * - إضافة زر "إنشاء فاتورة مبدئية" (Modal مستقل).
- * - إضافة onSubmitDraft في Modal "إنشاء فاتورة".
- * - إضافة أزرار "دفع" و"إلغاء" في عمود الإجراءات.
- * - استدعاء fetchStats عند mount (لإصلاح KPIs = 0).
- * - استبدال "مسودة" → "فاتورة مبدئية" في StatusBadge.
- * - إصلاح dueDate = 1970 (null handling).
+ * @description صفحة الفواتير — v13.0 (2026-12-08)
+ * ✅ v13.0:
+ * - إضافة أزرار "اعتماد سريع" و "إلغاء سريع" مباشرة من القائمة.
+ * - إضافة Modal للاعتماد السريع (يحدد طريقة الدفع).
+ * - إضافة Modal للإلغاء السريع (يطلب السبب).
  */
 
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 import {
   Plus, FileText, Search, X, Eye, AlertCircle, Clock, CheckCircle2, Ban,
-  FileEdit, Send, Banknote, XCircle,
+  FileEdit, Send, Banknote, Printer, XCircle, Loader2,
 } from 'lucide-react';
 
 import { useAuth } from '../hooks/useAuth.js';
@@ -92,8 +86,19 @@ function InvoicesPage() {
   const [paymentTypeFilter, setPaymentTypeFilter] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
   const [currentLimit, setCurrentLimit] = useState(10);
+
+  // Modals
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [isDraftFormOpen, setIsDraftFormOpen] = useState(false);
+
+  // Quick Actions
+  const [finalizeModal, setFinalizeModal] = useState(null); // { invoice }
+  const [finalizeData, setFinalizeData] = useState({ paymentType: 'cash', paidAmount: 0 });
+  const [isFinalizing, setIsFinalizing] = useState(false);
+
+  const [cancelModal, setCancelModal] = useState(null); // { invoice }
+  const [cancelReason, setCancelReason] = useState('');
+  const [isCancelling, setIsCancelling] = useState(false);
 
   // ✅ 🅳: فتح نموذج الإنشاء تلقائياً عند الوصول من Dashboard
   useEffect(() => {
@@ -101,13 +106,9 @@ function InvoicesPage() {
       setIsFormOpen(true);
       navigate(location.pathname, { replace: true, state: {} });
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [location.state]);
+  }, [location.state, navigate]);
 
-  // ✅ 🅵: تحميل stats عند mount (لإصلاح KPIs = 0)
-  useEffect(() => {
-    fetchStats?.();
-  }, [fetchStats]);
+  useEffect(() => { fetchStats?.(); }, [fetchStats]);
 
   useEffect(() => {
     const t = setTimeout(() => { setDebouncedSearch(search); setCurrentPage(1); }, 300);
@@ -139,7 +140,60 @@ function InvoicesPage() {
     fetchStats?.();
   };
 
-  // ✅ إصلاح dueDate = 1970
+  // ✅ إجراء الاعتماد السريع
+  const openFinalizeModal = (invoice) => {
+    setFinalizeModal(invoice);
+    setFinalizeData({
+      paymentType: 'cash',
+      paidAmount: invoice.total // افتراضياً نقدي كامل
+    });
+  };
+
+  const handleQuickFinalize = async () => {
+    if (!finalizeModal) return;
+    setIsFinalizing(true);
+    try {
+      await invoicesAPI.finalizeInvoice(finalizeModal.id, {
+        paymentType: finalizeData.paymentType,
+        paidAmount: finalizeData.paymentType === 'cash' ? finalizeModal.total : Number(finalizeData.paidAmount) || 0,
+        dueDate: finalizeData.paymentType === 'credit' ? new Date(Date.now() + 30 * 86400000).toISOString() : undefined,
+      });
+      toast.success('تم اعتماد الفاتورة بنجاح');
+      setFinalizeModal(null);
+      loadInvoices();
+      fetchStats?.();
+    } catch (err) {
+      toast.error(err?.error?.message || err?.message || 'فشل اعتماد الفاتورة');
+    } finally {
+      setIsFinalizing(false);
+    }
+  };
+
+  // ✅ إجراء الإلغاء السريع
+  const openCancelModal = (invoice) => {
+    setCancelModal(invoice);
+    setCancelReason('');
+  };
+
+  const handleQuickCancel = async () => {
+    if (!cancelModal || !cancelReason.trim()) {
+      toast.error('يجب إدخال سبب الإلغاء');
+      return;
+    }
+    setIsCancelling(true);
+    try {
+      await invoicesAPI.cancelInvoice(cancelModal.id, { cancelReason: cancelReason.trim() });
+      toast.success('تم إلغاء الفاتورة');
+      setCancelModal(null);
+      loadInvoices();
+      fetchStats?.();
+    } catch (err) {
+      toast.error(err?.error?.message || err?.message || 'فشل إلغاء الفاتورة');
+    } finally {
+      setIsCancelling(false);
+    }
+  };
+
   const formatDueDate = (dueDate) => {
     if (!dueDate) return '—';
     const d = new Date(dueDate);
@@ -151,9 +205,7 @@ function InvoicesPage() {
     {
       key: 'invoiceNumber', label: 'رقم الفاتورة',
       render: (row) => (
-        <div className="flex items-center gap-2">
-          <span className="font-mono text-sm text-primary-800 font-bold">{row.invoiceNumber}</span>
-        </div>
+        <span className="font-mono text-sm text-primary-800 font-bold">{row.invoiceNumber}</span>
       ),
     },
     {
@@ -171,15 +223,11 @@ function InvoicesPage() {
     },
     {
       key: 'dueDate', label: 'الاستحقاق',
-      render: (row) => (
-        <span className="text-sm">{formatDueDate(row.dueDate)}</span>
-      ),
+      render: (row) => <span className="text-sm">{formatDueDate(row.dueDate)}</span>,
     },
     {
       key: 'total', label: 'الإجمالي', align: 'end',
-      render: (row) => (
-        <span className="font-medium numeric">{formatCurrency(row.total, false)}</span>
-      ),
+      render: (row) => <span className="font-medium numeric">{formatCurrency(row.total, false)}</span>,
     },
     {
       key: 'remainingAmount', label: 'المتبقي', align: 'end',
@@ -203,28 +251,59 @@ function InvoicesPage() {
 
         return (
           <div className="flex items-center justify-center gap-1 flex-wrap">
+            {/* عرض / متابعة */}
             <Link to={`/sales/invoices/${row.id}`}>
-              <Button variant="ghost" size="sm" icon={isDraft ? FileEdit : Eye}>
-                {isDraft ? 'متابعة' : 'عرض'}
+              <Button variant="ghost" size="sm" icon={isDraft ? FileEdit : Eye} title={isDraft ? 'متابعة التعديل' : 'عرض التفاصيل'}>
+                {''}
               </Button>
             </Link>
 
+            <Button
+              variant="ghost"
+              size="sm"
+              icon={Printer}
+              onClick={() => window.open(`/print/sales-invoice/${row.id}?autoprint=1`, '_blank')}
+              title="طباعة الفاتورة"
+              className="text-neutral-700 hover:bg-neutral-100"
+            >
+              {''}
+            </Button>
+
+            {/* اعتماد سريع (للمسودات فقط) */}
             {isDraft && (
-              <Link to={`/sales/invoices/${row.id}?finalize=1`}>
-                <Button variant="ghost" size="sm" icon={Send}>اعتماد</Button>
-              </Link>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={Send}
+                onClick={() => openFinalizeModal(row)}
+                className="text-success-600 hover:bg-success-50"
+                title="اعتماد وتحويل لفاتورة مبيعات"
+              >
+                {''}
+              </Button>
             )}
 
+            {/* دفع (للفواتير النشطة) */}
             {canPay && (
               <Link to={`/sales/invoices/${row.id}`}>
-                <Button variant="ghost" size="sm" icon={Banknote}>دفع</Button>
+                <Button variant="ghost" size="sm" icon={Banknote} title="تسجيل دفعة">
+                  {''}
+                </Button>
               </Link>
             )}
 
+            {/* إلغاء سريع */}
             {canCancel && (
-              <Link to={`/sales/invoices/${row.id}`}>
-                <Button variant="ghost" size="sm" icon={XCircle}>إلغاء</Button>
-              </Link>
+              <Button
+                variant="ghost"
+                size="sm"
+                icon={XCircle}
+                onClick={() => openCancelModal(row)}
+                className="text-danger-600 hover:bg-danger-50"
+                title="إلغاء الفاتورة"
+              >
+                {''}
+              </Button>
             )}
           </div>
         );
@@ -315,13 +394,7 @@ function InvoicesPage() {
       )}
 
       {/* Modal: إنشاء فاتورة (نهائية) */}
-      <Modal
-        isOpen={isFormOpen}
-        onClose={() => setIsFormOpen(false)}
-        title="إنشاء فاتورة جديدة"
-        size="full"
-        closeOnOverlay={false}
-      >
+      <Modal isOpen={isFormOpen} onClose={() => setIsFormOpen(false)} title="إنشاء فاتورة جديدة" size="full" closeOnOverlay={false}>
         <InvoiceForm
           mode="new"
           onSubmit={async (payload) => {
@@ -347,13 +420,7 @@ function InvoicesPage() {
       </Modal>
 
       {/* Modal: إنشاء فاتورة مبدئية */}
-      <Modal
-        isOpen={isDraftFormOpen}
-        onClose={() => setIsDraftFormOpen(false)}
-        title="إنشاء فاتورة مبدئية"
-        size="full"
-        closeOnOverlay={false}
-      >
+      <Modal isOpen={isDraftFormOpen} onClose={() => setIsDraftFormOpen(false)} title="إنشاء فاتورة مبدئية" size="full" closeOnOverlay={false}>
         <InvoiceForm
           mode="new"
           onSubmitDraft={async (payload) => {
@@ -367,6 +434,95 @@ function InvoicesPage() {
           }}
           onClose={() => setIsDraftFormOpen(false)}
         />
+      </Modal>
+
+      {/* ✅ Modal: الاعتماد السريع */}
+      <Modal
+        isOpen={Boolean(finalizeModal)}
+        onClose={() => setFinalizeModal(null)}
+        title={`اعتماد الفاتورة ${finalizeModal?.invoiceNumber || ''}`}
+        size="md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setFinalizeModal(null)} disabled={isFinalizing}>إلغاء</Button>
+            <Button variant="success" onClick={handleQuickFinalize} loading={isFinalizing} icon={Send}>
+              اعتماد وتحويل
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="bg-info-50 border border-info-200 rounded p-3 text-sm text-info-800 flex items-start gap-2">
+            <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
+            <p>سيتم تحويل الفاتورة المبدئية إلى فاتورة مبيعات نهائية، وخصم المخزون، وتسجيل القيود المحاسبية.</p>
+          </div>
+
+          <div>
+            <label className="block mb-1.5 text-sm font-medium text-neutral-700">طريقة الدفع *</label>
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => setFinalizeData({ paymentType: 'cash', paidAmount: finalizeModal?.total || 0 })}
+                className={`py-2 px-3 rounded border text-sm font-medium ${finalizeData.paymentType === 'cash' ? 'bg-primary-50 border-primary-500 text-primary-700' : 'bg-white border-neutral-300 text-neutral-700'}`}
+              >
+                نقدي (كامل)
+              </button>
+              <button
+                type="button"
+                onClick={() => setFinalizeData({ paymentType: 'credit', paidAmount: 0 })}
+                className={`py-2 px-3 rounded border text-sm font-medium ${finalizeData.paymentType === 'credit' ? 'bg-primary-50 border-primary-500 text-primary-700' : 'bg-white border-neutral-300 text-neutral-700'}`}
+              >
+                آجل
+              </button>
+            </div>
+          </div>
+
+          {finalizeData.paymentType === 'credit' && (
+            <div className="bg-warning-50 border border-warning-200 rounded p-3 text-xs text-warning-800">
+              سيتم إضافة إجمالي الفاتورة ({formatCurrency(finalizeModal?.total || 0)}) إلى رصيد الصيدلية الآجل.
+            </div>
+          )}
+
+          <div className="bg-neutral-50 p-3 rounded flex justify-between font-bold">
+            <span>إجمالي الفاتورة:</span>
+            <span className="numeric">{formatCurrency(finalizeModal?.total || 0)}</span>
+          </div>
+        </div>
+      </Modal>
+
+      {/* ✅ Modal: الإلغاء السريع */}
+      <Modal
+        isOpen={Boolean(cancelModal)}
+        onClose={() => setCancelModal(null)}
+        title={`إلغاء الفاتورة ${cancelModal?.invoiceNumber || ''}`}
+        size="md"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setCancelModal(null)} disabled={isCancelling}>رجوع</Button>
+            <Button variant="danger" onClick={handleQuickCancel} loading={isCancelling} icon={XCircle}>
+              تأكيد الإلغاء
+            </Button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <div className="bg-danger-50 border border-danger-200 rounded p-3 text-sm text-danger-800 flex items-start gap-2">
+            <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
+            <p>سيتم إلغاء الفاتورة نهائياً. إذا كانت مسودة، لن تؤثر على المخزون. إذا كانت معتمدة، سيتم إرجاع المخزون.</p>
+          </div>
+
+          <div>
+            <label className="block mb-1.5 text-sm font-medium text-neutral-700">سبب الإلغاء *</label>
+            <textarea
+              value={cancelReason}
+              onChange={(e) => setCancelReason(e.target.value)}
+              rows={3}
+              className="w-full px-3 py-2 rounded-md border border-neutral-300 text-sm focus:ring-2 focus:ring-danger-200 outline-none"
+              placeholder="مثال: طلب العميل، خطأ في الإدخال..."
+              required
+            />
+          </div>
+        </div>
       </Modal>
     </div>
   );

@@ -34,7 +34,9 @@ const LS_KEY = 'pharma.priceList.prefs.v1';
 const DEFAULT_PREFS = {
   hideTest: false, hideZeroPrice: false, hideUnsold: false, hideNoStock: false,
   hideCost: true, showPackaging: false, showSmallest: false,
-  groupByCategory: false, groupByManufacturer: false, pageSize: 50,
+  groupByCategory: false,       // ✅ إلغاء التجميع حسب التصنيف افتراضياً
+  groupByManufacturer: true,    // ✅ تفعيل التجميع حسب الشركة افتراضياً
+  pageSize: 50,
 };
 function loadPrefs() {
   try {

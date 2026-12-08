@@ -339,8 +339,13 @@ function InvoiceDetailPage() {
         </div>
 
         <div className="flex gap-2 flex-wrap">
-          <Button variant="outline" icon={Printer} onClick={() => setIsPrintOpen(true)}>طباعة</Button>
-          {canEditDraft && (
+          <Button
+            variant="outline"
+            icon={Printer}
+            onClick={() => window.open(`/print/sales-invoice/${invoice._id || id}?autoprint=1`, '_blank')}
+          >
+            طباعة
+          </Button>          {canEditDraft && (
             <Button variant="outline" icon={FileEdit} onClick={() => setIsEditDraftOpen(true)}>
               تعديل المسودة
             </Button>
@@ -565,9 +570,9 @@ function InvoiceDetailPage() {
                       </td>
                       <td className="px-3 py-2 text-center">
                         <span className={`inline-block px-2 py-0.5 rounded-full text-xs font-bold ${inst.status === 'paid' ? 'bg-success-100 text-success-800' :
-                            inst.isOverdue ? 'bg-danger-100 text-danger-800' :
-                              inst.status === 'partial' ? 'bg-info-100 text-info-800' :
-                                'bg-neutral-100 text-neutral-700'
+                          inst.isOverdue ? 'bg-danger-100 text-danger-800' :
+                            inst.status === 'partial' ? 'bg-info-100 text-info-800' :
+                              'bg-neutral-100 text-neutral-700'
                           }`}>
                           {inst.status === 'paid' ? 'مدفوع' :
                             inst.isOverdue ? 'متأخر' :

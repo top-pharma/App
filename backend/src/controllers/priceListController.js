@@ -232,16 +232,22 @@ export async function getPriceListReport(req, res, next) {
     }
 
     // ── جلب البيانات ──
-// ✅ v22.1: احترام الترتيب المختار من الواجهة
-let sortOption = { category: 1, tradeName: 1 };
-if (sortBy === 'manufacturer') {
-  sortOption = { manufacturer: 1, tradeName: 1 };
-} else if (sortBy === 'category') {
-  sortOption = { category: 1, tradeName: 1 };
-} else if (sortBy === 'tradeName') {
-  sortOption = { tradeName: 1 };
-}
-const items = await Item.find(filter).sort(sortOption).lean();    const lines = formatPriceListRows(items);
+    // ✅ الترتيب الافتراضي: حسب الشركة ثم اسم الصنف (أبجدياً)
+    let sortOption = { manufacturer: 1, tradeName: 1 };
+    
+    // إذا اختار المستخدم ترتيباً آخر من الواجهة
+    if (sortBy === 'category') {
+      sortOption = { category: 1, tradeName: 1 };
+    } else if (sortBy === 'tradeName') {
+      sortOption = { tradeName: 1 };
+    }
+
+    const items = await Item.find(filter)
+      .collation({ locale: 'ar', strength: 1 }) // ✅ يتجاهل حالة الأحرف (A = a)
+      .sort(sortOption)
+      .lean();
+
+    const lines = formatPriceListRows(items);
 
     // ── إحصاءات محسّنة ──
     const totalPrice = lines.reduce((acc, l) => acc + (Number(l.basePrice) || 0), 0);
